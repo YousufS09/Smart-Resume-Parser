@@ -1,19 +1,24 @@
 # Resume Parser Frontend
 
-React single-page app for the Resume Parser Service: upload resumes, browse parsed candidates, and view, re-parse, download, or delete each profile.
+React single-page app for the Resume Parser Service: log in, upload resumes, browse parsed candidates, and view, edit, re-parse, download, or delete each profile. Each account sees only its own resumes.
 
 ## Tech stack
 
-React 19, React Router 7, Axios, Vite, oxlint. Deployed on Netlify.
+React 19, React Router 7, Axios, Vite, oxlint, Vitest, Testing Library. Deployed on Netlify.
 
 ## Pages
 
 | Route | Page |
 | --- | --- |
+| `/login`, `/register` | Log in or create an account. Every other page redirects here when logged out, then returns to the page that was asked for. |
 | `/dashboard` | Parsing metrics: totals, average confidence, top skills, recent resumes |
 | `/upload` | Drag-and-drop upload of PDF/DOCX files (5 MB max), parsed one at a time with per-file status and retry |
 | `/results` | Searchable, paged table of parsed resumes. `?q=` filters by name, email, skill, or filename (used by the header search) |
-| `/results/:id` | Candidate profile with links, skills, experience, education, certifications, projects, and raw parsed JSON. Actions: download original, re-parse, delete |
+| `/results/:id` | Candidate profile with links, skills, experience, education, certifications, projects, and raw parsed JSON. Actions: edit, download original, re-parse, delete |
+
+## Login
+
+The token returned by the backend is kept in `localStorage` and sent as `Authorization: Bearer <token>` on every API call. Any `401` response logs the user out. "Log out" in the header removes the token from the browser.
 
 ## Setup
 
@@ -43,8 +48,9 @@ The backend must allow the frontend's origin in its `ALLOWED_ORIGINS` setting.
 | `npm run build` | Production build into `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm run lint` | Lint with oxlint |
+| `npm test` | Run the Vitest tests (helpers, login and protected routes, profile edit form) |
 
-CI (`.github/workflows/frontend-ci.yml`) runs lint and build on every push and pull request to `main`.
+CI (`.github/workflows/frontend-ci.yml`) runs lint, tests, and build on every push and pull request to `main`.
 
 ## Deployment
 

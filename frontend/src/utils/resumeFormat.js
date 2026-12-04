@@ -40,6 +40,20 @@ export const getConfidence = (resume) => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
+// Same bands as the dashboard: 90% and above, 75% to 89%, below 75%
+export const getConfidenceBand = (value) => {
+  if (value === null || value === undefined) {
+    return { key: 'none', label: 'No score' };
+  }
+  if (value >= 0.9) {
+    return { key: 'high', label: 'High' };
+  }
+  if (value >= 0.75) {
+    return { key: 'medium', label: 'Medium' };
+  }
+  return { key: 'low', label: 'Low' };
+};
+
 export const formatPercent = (value) => (value === null || value === undefined ? 'N/A' : `${Math.round(value * 100)}%`);
 
 export const sortByMostRecent = (resumes) =>

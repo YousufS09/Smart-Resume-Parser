@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { extractErrorMessage, resumeApi } from '../../services/resumeApi';
 import {
   formatDateTime,
@@ -9,6 +9,7 @@ import {
   getInitials,
   toSafeUrl,
 } from '../../utils/resumeFormat';
+import EditProfileForm from './EditProfileForm';
 import './ViewProfile.css';
 
 const ExternalLink = ({ value }) => {
@@ -45,8 +46,46 @@ const ViewProfile = () => {
   const [error, setError] = useState(null);
   const [pendingAction, setPendingAction] = useState(null);
   const [actionNotice, setActionNotice] = useState(null);
+  // ?edit=1 (the "Review & edit" link after parsing) opens the profile in edit mode
+  const [searchParams, setSearchParams] = useSearchParams();
+  const isEditing = searchParams.get('edit') === '1';
+  const setIsEditing = (editing) => setSearchParams(editing ? { edit: '1' } : {}, { replace: true });
+
+  const handleDownload = async () => {
+    setPendingAction('download');
+    setActionNotice(null);
+
+    try {
+      await resumeApi.downloadResumeFile(id, resume?.originalName || 'resume');
+    } catch (requestError) {
+      setActionNotice({ type: 'error', text: extractErrorMessage(requestError) });
+    } finally {
+      setPendingAction(null);
+    }
+  };
+
+  const handleSave = async (data) => {
+    setPendingAction('save');
+    setActionNotice(null);
+
+    try {
+      const response = await resumeApi.updateResume(id, data);
+      setResume(response.data);
+      setIsEditing(false);
+      setActionNotice({ type: 'success', text: 'Profile changes saved.' });
+    } catch (requestError) {
+      setActionNotice({ type: 'error', text: extractErrorMessage(requestError) });
+    } finally {
+      setPendingAction(null);
+    }
+  };
 
   const handleReparse = async () => {
+    // Re-parsing replaces the stored data, including manual edits
+    if (!window.confirm('Parse the original file again? Any manual edits to this profile will be replaced.')) {
+      return;
+    }
+
     setPendingAction('reparse');
     setActionNotice(null);
 
@@ -173,10 +212,20 @@ const ViewProfile = () => {
               Back
             </button>
             <div className="profile-actions">
-              <a className="secondary-button" href={resumeApi.getResumeFileUrl(resume.id)} download>
-                Download original
-              </a>
-              <button className="secondary-button" onClick={handleReparse} disabled={pendingAction !== null}>
+              <button
+                className="secondary-button"
+                onClick={() => {
+                  setActionNotice(null);
+                  setIsEditing(true);
+                }}
+                disabled={pendingAction !== null || isEditing}
+              >
+                Edit
+              </button>
+              <button className="secondary-button" onClick={handleDownload} disabled={pendingAction !== null}>
+                {pendingAction === 'download' ? 'Downloading...' : 'Download original'}
+              </button>
+              <button className="secondary-button" onClick={handleReparse} disabled={pendingAction !== null || isEditing}>
                 {pendingAction === 'reparse' ? 'Parsing...' : 'Re-parse'}
               </button>
               <button className="secondary-button danger-button" onClick={handleDelete} disabled={pendingAction !== null}>
@@ -222,6 +271,15 @@ const ViewProfile = () => {
           </div>
         </div>
 
+        {isEditing ? (
+          <EditProfileForm
+            data={resume.data}
+            onSave={handleSave}
+            onCancel={() => setIsEditing(false)}
+            isSaving={pendingAction === 'save'}
+          />
+        ) : (
+        <>
         <div className="profile-grid">
           <section className="profile-card card">
             <div className="section-header">
@@ -380,6 +438,8 @@ const ViewProfile = () => {
           </div>
           <pre className="json-preview profile-json">{JSON.stringify(resume.data || {}, null, 2)}</pre>
         </section>
+        </>
+        )}
       </div>
     </div>
   );

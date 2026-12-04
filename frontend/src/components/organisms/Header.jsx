@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/useAuth';
 import './Header.css';
 
 const Header = ({ sidebarCollapsed, onToggleSidebar }) => {
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const [query, setQuery] = useState('');
 
   // Searching opens the Parsed Results page filtered by the term (name, email, skill, or filename)
@@ -46,6 +48,17 @@ const Header = ({ sidebarCollapsed, onToggleSidebar }) => {
           onChange={(event) => setQuery(event.target.value)}
         />
       </form>
+
+      <div className="header-actions">
+        {user && (
+          <span className="header-user" title={user.email}>
+            {user.fullName || user.email}
+          </span>
+        )}
+        <button className="secondary-button" type="button" onClick={logout}>
+          Log out
+        </button>
+      </div>
     </header>
   );
 };

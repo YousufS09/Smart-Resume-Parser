@@ -1,10 +1,38 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { extractErrorMessage, resumeApi } from '../../services/resumeApi';
-import { formatDateTime, getCandidateName, sortByMostRecent } from '../../utils/resumeFormat';
+import {
+  formatDateTime,
+  getCandidateName,
+  getConfidence,
+  getConfidenceBand,
+  sortByMostRecent,
+} from '../../utils/resumeFormat';
+import { downloadCsv } from '../../utils/csvExport';
+import ConfidencePill from '../../components/ConfidencePill';
 import './ParsedResults.css';
 
 const PAGE_SIZE = 20;
+
+const CONFIDENCE_OPTIONS = [
+  ['', 'All confidence'],
+  ['high', 'High (90%+)'],
+  ['medium', 'Medium (75–89%)'],
+  ['low', 'Low (below 75%)'],
+  ['none', 'No score'],
+];
+
+const SORTERS = {
+  recent: (list) => sortByMostRecent(list),
+  confidence: (list) => [...list].sort((a, b) => (getConfidence(b) ?? -1) - (getConfidence(a) ?? -1)),
+  name: (list) => [...list].sort((a, b) => getCandidateName(a).localeCompare(getCandidateName(b))),
+};
+
+const SORT_OPTIONS = [
+  ['recent', 'Most recent'],
+  ['confidence', 'Highest confidence'],
+  ['name', 'Name A–Z'],
+];
 
 const getExperienceSummary = (resume) => {
   const experience = resume?.data?.experience;
@@ -17,12 +45,29 @@ const getExperienceSummary = (resume) => {
 
 const ParsedResults = () => {
   const navigate = useNavigate();
-  // The search term lives in the URL (?q=) so the header search box can link here
+  // Search and filters live in the URL (?q=&confidence=&skill=&sort=) so the header search box can link here
+  // and a filtered view can be bookmarked
   const [searchParams, setSearchParams] = useSearchParams();
   const searchTerm = searchParams.get('q') || '';
-  const setSearchTerm = (value) => {
-    setSearchParams(value ? { q: value } : {}, { replace: true });
+  const confidenceFilter = searchParams.get('confidence') || '';
+  const skillFilter = searchParams.get('skill') || '';
+  const sortKey = SORTERS[searchParams.get('sort')] ? searchParams.get('sort') : 'recent';
+
+  const setParam = (key, value) => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value) {
+          next.set(key, value);
+        } else {
+          next.delete(key);
+        }
+        return next;
+      },
+      { replace: true }
+    );
   };
+  const setSearchTerm = (value) => setParam('q', value);
   const [page, setPage] = useState(0);
   const [resumes, setResumes] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -53,26 +98,59 @@ const ParsedResults = () => {
     loadResumes();
   }, []);
 
+  // Skills across all resumes, most common first, for the skill filter
+  const skillOptions = useMemo(() => {
+    const counts = new Map();
+    for (const resume of resumes) {
+      for (const skill of Array.isArray(resume.data?.skills) ? resume.data.skills : []) {
+        const key = skill.toLowerCase();
+        const entry = counts.get(key) || { label: skill, count: 0 };
+        entry.count += 1;
+        counts.set(key, entry);
+      }
+    }
+    return [...counts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  }, [resumes]);
+
   const filteredResumes = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
+    const skill = skillFilter.toLowerCase();
 
-    if (!term) {
-      return resumes;
-    }
+    const matches = resumes.filter((resume) => {
+      const skills = Array.isArray(resume.data?.skills) ? resume.data.skills : [];
 
-    return resumes.filter((resume) => {
+      if (confidenceFilter && getConfidenceBand(getConfidence(resume)).key !== confidenceFilter) {
+        return false;
+      }
+
+      if (skill && !skills.some((entry) => entry.toLowerCase() === skill)) {
+        return false;
+      }
+
+      if (!term) {
+        return true;
+      }
+
       const name = getCandidateName(resume).toLowerCase();
       const email = (resume.data?.personalInfo?.email || '').toLowerCase();
-      const skills = Array.isArray(resume.data?.skills) ? resume.data.skills.join(' ').toLowerCase() : '';
       const originalName = (resume.originalName || '').toLowerCase();
-      return [name, email, skills, originalName].some((value) => value.includes(term));
+      return [name, email, skills.join(' ').toLowerCase(), originalName].some((value) => value.includes(term));
     });
-  }, [resumes, searchTerm]);
 
-  // Back to the first page whenever the search changes
+    return SORTERS[sortKey](matches);
+  }, [resumes, searchTerm, confidenceFilter, skillFilter, sortKey]);
+
+  const hasFilters = Boolean(searchTerm || confidenceFilter || skillFilter);
+
+  const handleExport = () => {
+    const date = new Date().toISOString().slice(0, 10);
+    downloadCsv(filteredResumes, `parsed-resumes-${date}.csv`);
+  };
+
+  // Back to the first page whenever the search or filters change
   useEffect(() => {
     setPage(0);
-  }, [searchTerm]);
+  }, [searchTerm, confidenceFilter, skillFilter, sortKey]);
 
   const pageCount = Math.max(1, Math.ceil(filteredResumes.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
@@ -112,6 +190,53 @@ const ParsedResults = () => {
         </div>
       </div>
 
+      <div className="results-filters">
+        <label className="filter-field">
+          <span>Confidence</span>
+          <select value={confidenceFilter} onChange={(e) => setParam('confidence', e.target.value)}>
+            {CONFIDENCE_OPTIONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="filter-field">
+          <span>Skill</span>
+          <select value={skillFilter} onChange={(e) => setParam('skill', e.target.value)}>
+            <option value="">All skills</option>
+            {skillFilter && !skillOptions.some((option) => option.label.toLowerCase() === skillFilter.toLowerCase()) && (
+              <option value={skillFilter}>{skillFilter}</option>
+            )}
+            {skillOptions.map((option) => (
+              <option key={option.label} value={option.label}>
+                {option.label} ({option.count})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="filter-field">
+          <span>Sort by</span>
+          <select value={sortKey} onChange={(e) => setParam('sort', e.target.value === 'recent' ? '' : e.target.value)}>
+            {SORT_OPTIONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="filter-actions">
+          {hasFilters && (
+            <button className="text-button" onClick={() => setSearchParams(sortKey === 'recent' ? {} : { sort: sortKey }, { replace: true })}>
+              Clear filters
+            </button>
+          )}
+          <button className="secondary-button" onClick={handleExport} disabled={filteredResumes.length === 0}>
+            Export CSV ({filteredResumes.length})
+          </button>
+        </div>
+      </div>
+
       <div className="results-summary">
         <span className="summary-chip">Total parsed: {resumes.length}</span>
         <span className="summary-chip">Displayed: {filteredResumes.length}</span>
@@ -129,6 +254,7 @@ const ParsedResults = () => {
                 <th>Email</th>
                 <th>Experience</th>
                 <th>Skills</th>
+                <th>Confidence</th>
                 <th>Parsed At</th>
                 <th>Actions</th>
               </tr>
@@ -148,6 +274,7 @@ const ParsedResults = () => {
                   <td>{resume.data?.personalInfo?.email || 'Not provided'}</td>
                   <td>{getExperienceSummary(resume)}</td>
                   <td>{Array.isArray(resume.data?.skills) ? resume.data.skills.length : 0}</td>
+                  <td><ConfidencePill value={getConfidence(resume)} /></td>
                   <td>{formatDateTime(resume.parsedAt || resume.uploadedAt)}</td>
                   <td>
                     <button className="text-button" onClick={() => navigate(`/results/${resume.id}`)}>
@@ -159,9 +286,9 @@ const ParsedResults = () => {
 
               {!isLoading && filteredResumes.length === 0 && (
                 <tr>
-                  <td colSpan="6" className="text-center py-8">
+                  <td colSpan="7" className="text-center py-8">
                     <p className="text-muted">
-                      {searchTerm ? 'No parsed resumes match your search.' : 'No parsed resumes have been saved yet.'}
+                      {hasFilters ? 'No parsed resumes match your search and filters.' : 'No parsed resumes have been saved yet.'}
                     </p>
                   </td>
                 </tr>
@@ -169,7 +296,7 @@ const ParsedResults = () => {
 
               {isLoading && (
                 <tr>
-                  <td colSpan="6" className="text-center py-8">
+                  <td colSpan="7" className="text-center py-8">
                     <p className="text-muted">Loading parsed resumes from the service...</p>
                   </td>
                 </tr>

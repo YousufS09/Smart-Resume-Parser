@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { resumeApi, extractErrorMessage } from '../../services/resumeApi';
-import { validateResumeFile } from '../../utils/resumeFormat';
+import { getConfidence, validateResumeFile } from '../../utils/resumeFormat';
+import { buildBatchNotice, CANDIDATE_STATUS_TEXT, getMissingFields, PARSER_LABELS } from '../../utils/parseSummary';
+import ConfidencePill from '../../components/ConfidencePill';
+import ParseSummaryCard from './ParseSummaryCard';
 import './UploadResume.css';
 
 const UploadResume = () => {
@@ -10,6 +13,18 @@ const UploadResume = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [notice, setNotice] = useState(null);
   const [recentResult, setRecentResult] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  const parsingCount = files.filter((item) => item.status === 'parsing').length;
+
+  // Ticks once a second while a file is parsing, to show the elapsed time
+  useEffect(() => {
+    if (parsingCount === 0) {
+      return undefined;
+    }
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [parsingCount]);
 
   const addFiles = (incomingFiles) => {
     const normalized = incomingFiles.map((file) => {
@@ -22,7 +37,8 @@ const UploadResume = () => {
         status: validationError ? 'error' : 'ready',
         uploadedResume: null,
         parsedResume: null,
-        parsedData: null,
+        uploadProgress: 0,
+        parseStartedAt: null,
         error: validationError,
       };
     });
@@ -81,6 +97,7 @@ const UploadResume = () => {
   const processFile = async (item) => {
     updateFile(item.clientId, {
       status: 'uploading',
+      uploadProgress: 0,
       error: null,
     });
 
@@ -89,12 +106,16 @@ const UploadResume = () => {
     try {
       // A retry after a failed parse reuses the already uploaded file
       if (!uploadedResume?.id) {
-        const uploadedResponse = await resumeApi.uploadResume(item.file);
+        const uploadedResponse = await resumeApi.uploadResume(item.file, (uploadProgress) =>
+          updateFile(item.clientId, { uploadProgress })
+        );
         uploadedResume = uploadedResponse.data || null;
         updateFile(item.clientId, { uploadedResume });
       }
 
-      updateFile(item.clientId, { status: 'parsing' });
+      const startedAt = Date.now();
+      setNow(startedAt);
+      updateFile(item.clientId, { status: 'parsing', parseStartedAt: startedAt });
 
       const response = await resumeApi.parseUploadedResume(uploadedResume.id);
       const parsedResume = response.data || null;
@@ -102,7 +123,6 @@ const UploadResume = () => {
       updateFile(item.clientId, {
         status: 'parsed',
         parsedResume,
-        parsedData: parsedResume?.data || null,
       });
 
       return parsedResume;
@@ -128,30 +148,17 @@ const UploadResume = () => {
     setIsProcessing(true);
     setNotice(null);
 
-    let succeeded = 0;
+    const results = [];
 
     for (const item of targetItems) {
       const result = await processFile(item);
       if (result) {
-        succeeded += 1;
+        results.push(result);
         setRecentResult(result);
       }
     }
 
-    const failed = targetItems.length - succeeded;
-
-    setNotice(
-      failed === 0
-        ? {
-            type: 'success',
-            text: `${succeeded} resume${succeeded === 1 ? '' : 's'} uploaded and parsed successfully.`,
-          }
-        : {
-            type: succeeded > 0 ? 'warning' : 'error',
-            text: `${succeeded} parsed, ${failed} failed. Check the errors below; failed uploads can be retried.`,
-          }
-    );
-
+    setNotice(buildBatchNotice(results, targetItems.length));
     setIsProcessing(false);
   };
 
@@ -160,20 +167,19 @@ const UploadResume = () => {
   };
 
   const readyCount = files.filter((item) => item.status === 'ready').length;
-  const parsingCount = files.filter((item) => item.status === 'parsing').length;
   const parsedCount = files.filter((item) => item.status === 'parsed').length;
   const hasSelectableFiles = files.some((item) => item.status === 'ready');
 
-  const renderStatus = (status) => {
-    switch (status) {
+  const renderStatus = (item) => {
+    switch (item.status) {
       case 'ready':
         return 'Ready';
       case 'uploading':
-        return 'Uploading';
-      case 'uploaded':
-        return 'Uploaded';
-      case 'parsing':
-        return 'Parsing';
+        return `Uploading ${item.uploadProgress || 0}%`;
+      case 'parsing': {
+        const seconds = item.parseStartedAt ? Math.max(0, Math.floor((now - item.parseStartedAt) / 1000)) : 0;
+        return `Parsing… ${seconds}s`;
+      }
       case 'parsed':
         return 'Parsed';
       case 'error':
@@ -181,6 +187,23 @@ const UploadResume = () => {
       default:
         return 'Queued';
     }
+  };
+
+  const renderParsedDetails = (resume) => {
+    const missing = getMissingFields(resume.data);
+    const parser = PARSER_LABELS[resume.parseInfo?.parser];
+    const statusText = CANDIDATE_STATUS_TEXT[resume.parseInfo?.candidateStatus];
+
+    return (
+      <div className="item-details">
+        <div className="item-summary">
+          <strong>{resume.data?.personalInfo?.name || 'Name not found'}</strong>
+          {parser && <span className="meta-text">{parser}</span>}
+        </div>
+        {missing.length > 0 && <div className="item-missing">Not found: {missing.join(', ')}</div>}
+        {statusText && <div className="item-note">{statusText}</div>}
+      </div>
+    );
   };
 
   return (
@@ -200,7 +223,7 @@ const UploadResume = () => {
       </div>
 
       <div className="upload-container card">
-        <div 
+        <div
           className={`drop-zone ${isDragging ? 'drag-active' : ''}`}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -244,7 +267,7 @@ const UploadResume = () => {
       </div>
 
       {notice && (
-        <div className={`notice notice-${notice.type}`}>
+        <div className={`notice notice-${notice.type}`} role="status">
           {notice.text}
         </div>
       )}
@@ -260,35 +283,53 @@ const UploadResume = () => {
           <div className="card-body">
             <ul className="upload-file-list">
               {files.map((item) => (
-                <li key={item.clientId} className="file-item">
-                  <div className="file-info">
-                    <div className="file-type-icon">
-                      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                    </div>
-                    <div>
-                      <div className="file-name">{item.file.name}</div>
-                      <div className="file-size">{(item.file.size / 1024 / 1024).toFixed(2)} MB</div>
-                      <div className="file-meta">
-                        <span className={`status-pill status-${item.status}`}>{renderStatus(item.status)}</span>
-                        {item.uploadedResume?.id && <span className="meta-text">ID: {item.uploadedResume.id}</span>}
+                <li key={item.clientId} className={`file-item file-item-${item.status}`}>
+                  <div className="file-row">
+                    <div className="file-info">
+                      <div className="file-type-icon">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                      </div>
+                      <div className="file-text">
+                        <div className="file-name" title={item.file.name}>{item.file.name}</div>
+                        <div className="file-size">{(item.file.size / 1024 / 1024).toFixed(2)} MB</div>
+                        <div className="file-meta">
+                          <span className={`status-pill status-${item.status}`}>{renderStatus(item)}</span>
+                          {item.status === 'parsed' && <ConfidencePill value={getConfidence(item.parsedResume)} />}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <div className="file-actions">
-                    {item.status === 'parsed' && item.parsedResume?.id && (
-                      <Link className="text-button" to={`/results/${item.parsedResume.id}`}>
-                        View profile
-                      </Link>
-                    )}
-                    {item.status === 'error' && !validateResumeFile(item.file) && (
-                      <button className="text-button" onClick={() => retryFile(item.clientId)} disabled={isProcessing}>
-                        Retry
+                    <div className="file-actions">
+                      {item.status === 'parsed' && item.parsedResume?.id && (
+                        <>
+                          <Link className="text-button" to={`/results/${item.parsedResume.id}?edit=1`}>
+                            Review &amp; edit
+                          </Link>
+                          <Link className="text-button" to={`/results/${item.parsedResume.id}`}>
+                            View profile
+                          </Link>
+                        </>
+                      )}
+                      {item.status === 'error' && !validateResumeFile(item.file) && (
+                        <button className="text-button" onClick={() => retryFile(item.clientId)} disabled={isProcessing}>
+                          Retry
+                        </button>
+                      )}
+                      <button className="icon-button delete" onClick={() => removeFile(item.clientId)} disabled={isProcessing} aria-label="Remove file">
+                        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a1 1 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
                       </button>
-                    )}
-                    <button className="icon-button delete" onClick={() => removeFile(item.clientId)} disabled={isProcessing} aria-label="Remove file">
-                      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a1 1 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                    </button>
+                    </div>
                   </div>
+                  {item.status === 'uploading' && (
+                    <div className="progress-track" aria-hidden="true">
+                      <div className="progress-bar" style={{ width: `${item.uploadProgress || 0}%` }} />
+                    </div>
+                  )}
+                  {item.status === 'parsing' && (
+                    <div className="progress-track" aria-hidden="true">
+                      <div className="progress-bar progress-indeterminate" />
+                    </div>
+                  )}
+                  {item.status === 'parsed' && item.parsedResume && renderParsedDetails(item.parsedResume)}
                   {item.error && <div className="item-error">{item.error}</div>}
                 </li>
               ))}
@@ -298,42 +339,11 @@ const UploadResume = () => {
             <div className="footer-note">
               {isProcessing ? 'Processing resumes against the parser service...' : 'Files are processed one at a time: upload first, then parse.'}
             </div>
-            <button className="text-button" onClick={() => setRecentResult(null)} disabled={!recentResult}>
-              Clear latest response
-            </button>
           </div>
         </div>
       )}
 
-      {recentResult && (
-        <div className="card result-preview">
-          <div className="card-header">
-            <h2>Latest Service Response</h2>
-          </div>
-          <div className="card-body">
-            <div className="result-grid">
-              <div>
-                <div className="result-label">Name</div>
-                <div className="result-value">{recentResult.data?.personalInfo?.name || 'Not provided'}</div>
-              </div>
-              <div>
-                <div className="result-label">Email</div>
-                <div className="result-value">{recentResult.data?.personalInfo?.email || 'Not provided'}</div>
-              </div>
-              <div>
-                <div className="result-label">Phone</div>
-                <div className="result-value">{recentResult.data?.personalInfo?.phone || 'Not provided'}</div>
-              </div>
-              <div>
-                <div className="result-label">Skills</div>
-                <div className="result-value">
-                  {(recentResult.data?.skills || []).length} extracted
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {recentResult && <ParseSummaryCard resume={recentResult} onClear={() => setRecentResult(null)} />}
     </div>
   );
 };
