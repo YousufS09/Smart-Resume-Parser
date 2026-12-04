@@ -1,4 +1,4 @@
-# Resume Intelligence Platform
+# Smart Resume Parser
 
 Upload PDF or DOCX resumes and get structured candidate profiles (personal info, skills, experience, education, projects, certifications). Each user has an account and sees only their own resumes.
 
