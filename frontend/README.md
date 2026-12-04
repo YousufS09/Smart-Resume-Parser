@@ -54,4 +54,4 @@ CI (`.github/workflows/frontend-ci.yml`) runs lint, tests, and build on every pu
 
 ## Deployment
 
-`netlify.toml` builds with `npm run build`, publishes `dist/`, and redirects all routes to `index.html` so client-side routes work on refresh.
+The root `netlify.toml` uses `frontend/` as the base directory, builds with `npm run build`, publishes `dist/`, and redirects all routes to `index.html` so client-side routes work on refresh.

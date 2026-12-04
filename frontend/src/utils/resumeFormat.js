@@ -79,7 +79,7 @@ export const toSafeUrl = (value) => {
   }
 };
 
-// Upload rules, kept in line with the backend (Resume_parser_service/src/middlewares/uploadMiddleware.js)
+// Upload rules, kept in line with the backend (backend/src/middlewares/uploadMiddleware.js)
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 export const ALLOWED_EXTENSIONS = ['.pdf', '.docx'];
 
