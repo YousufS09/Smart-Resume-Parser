@@ -1,0 +1,34 @@
+.dashboard-layout {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  background-color: var(--color-background);
+  --sidebar-width: 240px;
+  --sidebar-collapsed-width: 72px;
+}
+
+.dashboard-layout.sidebar-collapsed {
+  --sidebar-width: 72px;
+}
+
+.dashboard-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.dashboard-content {
+  flex: 1;
+  padding: 1.25rem;
+  overflow-y: auto;
+  background: var(--color-background);
+  min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .dashboard-content {
+    padding: 1rem;
+  }
+}
