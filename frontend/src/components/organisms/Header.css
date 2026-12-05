@@ -51,7 +51,10 @@
   box-shadow: var(--focus-ring);
 }
 
-.header-upload {
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   margin-left: auto;
 }
 

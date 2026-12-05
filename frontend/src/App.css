@@ -50,11 +50,9 @@ button {
   text-decoration: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  .primary-button,
-  .primary-button:hover:not(:disabled) {
-    color: #0f1715;
-  }
+[data-theme='dark'] .primary-button,
+[data-theme='dark'] .primary-button:hover:not(:disabled) {
+  color: #0f1715;
 }
 
 .secondary-button {
@@ -449,15 +447,51 @@ button:disabled,
   -webkit-box-decoration-break: clone;
 }
 
-@media (prefers-color-scheme: dark) {
-  .highlight-mark {
-    background: linear-gradient(
-      transparent 62%,
-      color-mix(in srgb, var(--color-highlight) 55%, transparent) 62%,
-      color-mix(in srgb, var(--color-highlight) 55%, transparent) 94%,
-      transparent 94%
-    );
-  }
+[data-theme='dark'] .highlight-mark {
+  background: linear-gradient(
+    transparent 62%,
+    color-mix(in srgb, var(--color-highlight) 55%, transparent) 62%,
+    color-mix(in srgb, var(--color-highlight) 55%, transparent) 94%,
+    transparent 94%
+  );
+}
+
+/* Theme switch (components/ThemeToggle.jsx) */
+.theme-toggle {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--color-rule-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.theme-option {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-slate);
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.theme-option svg {
+  width: 16px;
+  height: 16px;
+}
+
+.theme-option:hover {
+  color: var(--color-ink);
+}
+
+.theme-option.active {
+  background: var(--color-pine-soft);
+  color: var(--color-pine);
 }
 
 /* Section headings inside panels (profile and edit form) */

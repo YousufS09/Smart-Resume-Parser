@@ -18,6 +18,10 @@
   font-weight: 700;
 }
 
+.auth-theme {
+  margin-left: auto;
+}
+
 .auth-card {
   width: 100%;
   max-width: 380px;

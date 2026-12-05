@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import ThemeToggle from '../ThemeToggle';
 import './Header.css';
 
 const Header = ({ sidebarCollapsed, onToggleSidebar }) => {
@@ -42,14 +43,17 @@ const Header = ({ sidebarCollapsed, onToggleSidebar }) => {
         />
       </form>
 
-      {location.pathname !== '/upload' && (
-        <Link className="primary-button header-upload" to="/upload">
-          <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 5v14M5 12h14" />
-          </svg>
-          Upload resumes
-        </Link>
-      )}
+      <div className="header-actions">
+        <ThemeToggle />
+        {location.pathname !== '/upload' && (
+          <Link className="primary-button header-upload" to="/upload">
+            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 5v14M5 12h14" />
+            </svg>
+            Upload resumes
+          </Link>
+        )}
+      </div>
     </header>
   );
 };

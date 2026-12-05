@@ -7,6 +7,16 @@
     <title>Smart Resume Parser</title>
     <meta name="description" content="Turn PDF and DOCX resumes into structured candidate profiles you can review and edit." />
     <meta name="theme-color" content="#f2f4f3" />
+    <script>
+      // Apply the saved light/dark choice before the page paints (see src/theme.js)
+      (function () {
+        try {
+          var choice = localStorage.getItem('resumeai.theme');
+          var dark = choice === 'dark' || (choice !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

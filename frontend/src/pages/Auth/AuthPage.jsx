@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
 import { extractErrorMessage } from '../../services/resumeApi';
 import BrandMark from '../../components/BrandMark';
+import ThemeToggle from '../../components/ThemeToggle';
 import './AuthPage.css';
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -55,6 +56,9 @@ const AuthPage = ({ mode }) => {
         <div className="auth-brand">
           <BrandMark />
           <span>Smart Resume Parser</span>
+          <span className="auth-theme">
+            <ThemeToggle />
+          </span>
         </div>
 
         <form className="auth-card" onSubmit={handleSubmit} noValidate>
