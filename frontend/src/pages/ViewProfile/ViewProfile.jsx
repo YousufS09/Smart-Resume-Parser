@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { extractErrorMessage, resumeApi } from '../../services/resumeApi';
 import {
   formatDateTime,
@@ -9,8 +9,41 @@ import {
   getInitials,
   toSafeUrl,
 } from '../../utils/resumeFormat';
+import ConfidencePill from '../../components/ConfidencePill';
 import EditProfileForm from './EditProfileForm';
 import './ViewProfile.css';
+
+const Missing = () => <span className="missing-value">Not found</span>;
+
+const formatMonth = (value) => {
+  if (!value) {
+    return null;
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? String(value)
+    : date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+};
+
+const dateRange = (start, end, current) => {
+  const from = formatMonth(start);
+  const to = current ? 'Present' : formatMonth(end);
+  if (!from && !to) {
+    return 'Dates not found';
+  }
+  return `${from || '?'} to ${to || '?'}`;
+};
+
+// "Backend Engineer at Northwind" from the first (most recent) role, if there is one
+const experienceHeadline = (experience) => {
+  const latest = experience[0];
+  if (!latest) {
+    return null;
+  }
+  const title = latest.job_title || latest.role;
+  const company = latest.company_name || latest.company;
+  return [title, company].filter(Boolean).join(' at ') || null;
+};
 
 const ExternalLink = ({ value }) => {
   const url = toSafeUrl(value);
@@ -157,290 +190,299 @@ const ViewProfile = () => {
 
   const candidateName = getCandidateName(resume);
 
+  const backLink = (
+    <Link className="back-link" to="/results">
+      <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 18l-6-6 6-6" />
+      </svg>
+      Candidates
+    </Link>
+  );
+
   if (isLoading) {
     return (
       <div className="view-profile-page">
-        <div className="profile-shell">
-          <div className="profile-card loading-state card">Loading parsed resume...</div>
+        {backLink}
+        <div className="card profile-state" role="status">
+          Loading profile…
         </div>
       </div>
     );
   }
 
-  if (error) {
+  if (error || !resume) {
     return (
       <div className="view-profile-page">
-        <div className="profile-shell">
-          <div className="profile-card card error-state">
-            <h1 className="page-title">Profile unavailable</h1>
-            <p className="page-subtitle">{error}</p>
-            <div className="profile-actions">
-              <button className="secondary-button" onClick={() => navigate('/results')}>
-                Back to results
-              </button>
-            </div>
-          </div>
+        {backLink}
+        <div className="card profile-state">
+          <h1 className="page-title">{error ? 'This profile could not be loaded' : 'Profile not found'}</h1>
+          <p className="page-subtitle">{error || 'It may have been deleted. Go back to the candidate list and pick another one.'}</p>
+          <button className="secondary-button" onClick={() => navigate('/results')}>
+            Back to candidates
+          </button>
         </div>
       </div>
     );
   }
 
-  if (!resume) {
-    return (
-      <div className="view-profile-page">
-        <div className="profile-shell">
-          <div className="profile-card card error-state">
-            <h1 className="page-title">Profile not found</h1>
-            <p className="page-subtitle">The parsed resume could not be loaded.</p>
-            <div className="profile-actions">
-              <button className="secondary-button" onClick={() => navigate('/results')}>
-                Back to results
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const personal = resume.data?.personalInfo || {};
+  const busy = pendingAction !== null;
 
   return (
     <div className="view-profile-page">
-      <div className="profile-shell">
-        <div className="profile-hero card">
-          <div className="profile-hero-top">
-            <button className="secondary-button back-button" onClick={() => navigate('/results')}>
-              Back
-            </button>
-            <div className="profile-actions">
-              <button
-                className="secondary-button"
-                onClick={() => {
-                  setActionNotice(null);
-                  setIsEditing(true);
-                }}
-                disabled={pendingAction !== null || isEditing}
-              >
-                Edit
-              </button>
-              <button className="secondary-button" onClick={handleDownload} disabled={pendingAction !== null}>
-                {pendingAction === 'download' ? 'Downloading...' : 'Download original'}
-              </button>
-              <button className="secondary-button" onClick={handleReparse} disabled={pendingAction !== null || isEditing}>
-                {pendingAction === 'reparse' ? 'Parsing...' : 'Re-parse'}
-              </button>
-              <button className="secondary-button danger-button" onClick={handleDelete} disabled={pendingAction !== null}>
-                {pendingAction === 'delete' ? 'Deleting...' : 'Delete'}
-              </button>
-              <span className="profile-id-badge">Resume ID {resume.id}</span>
-            </div>
-          </div>
+      {backLink}
 
-          {actionNotice && <div className={`notice notice-${actionNotice.type}`}>{actionNotice.text}</div>}
-
-          <div className="profile-header">
-            <div className="profile-avatar">{getInitials(candidateName)}</div>
-            <div className="profile-heading">
-              <h1 className="page-title">{candidateName}</h1>
-              <p className="page-subtitle">
-                {resume.data?.personalInfo?.summary || 'Parsed candidate profile from the resume service.'}
-              </p>
-            </div>
-          </div>
-
-          <div className="profile-meta-grid">
-            <div className="meta-card">
-              <span className="meta-label">Email</span>
-              <span className="meta-value">{fieldValue(resume.data?.personalInfo?.email)}</span>
-            </div>
-            <div className="meta-card">
-              <span className="meta-label">Phone</span>
-              <span className="meta-value">{fieldValue(resume.data?.personalInfo?.phone)}</span>
-            </div>
-            <div className="meta-card">
-              <span className="meta-label">Location</span>
-              <span className="meta-value">{fieldValue(resume.data?.personalInfo?.location)}</span>
-            </div>
-            <div className="meta-card">
-              <span className="meta-label">Parsed At</span>
-              <span className="meta-value">{formatDateTime(resume.parsedAt || resume.uploadedAt)}</span>
-            </div>
-            <div className="meta-card">
-              <span className="meta-label">Confidence</span>
-              <span className="meta-value">{formatPercent(getConfidence(resume))}</span>
-            </div>
+      <header className="profile-header">
+        <div className="profile-avatar" aria-hidden="true">
+          {getInitials(candidateName)}
+        </div>
+        <div className="profile-heading">
+          <h1 className="profile-name">
+            <span className="highlight-mark">{candidateName}</span>
+          </h1>
+          <div className="profile-subline">
+            {experienceHeadline(parsedExperience) && <span>{experienceHeadline(parsedExperience)}</span>}
+            {personal.location && <span>{personal.location}</span>}
+            <ConfidencePill value={getConfidence(resume)} />
           </div>
         </div>
-
-        {isEditing ? (
-          <EditProfileForm
-            data={resume.data}
-            onSave={handleSave}
-            onCancel={() => setIsEditing(false)}
-            isSaving={pendingAction === 'save'}
-          />
-        ) : (
-        <>
-        <div className="profile-grid">
-          <section className="profile-card card">
-            <div className="section-header">
-              <h2>Contact & Links</h2>
-            </div>
-            <div className="detail-list">
-              <div className="detail-row">
-                <span className="detail-label">LinkedIn</span>
-                <span className="detail-value break"><ExternalLink value={resume.data?.personalInfo?.linkedin} /></span>
-              </div>
-              <div className="detail-row">
-                <span className="detail-label">GitHub</span>
-                <span className="detail-value break"><ExternalLink value={resume.data?.personalInfo?.github} /></span>
-              </div>
-              <div className="detail-row">
-                <span className="detail-label">Portfolio</span>
-                <span className="detail-value break"><ExternalLink value={resume.data?.personalInfo?.portfolio} /></span>
-              </div>
-              <div className="detail-row">
-                <span className="detail-label">Source File</span>
-                <span className="detail-value break">{fieldValue(resume.originalName)}</span>
-              </div>
-            </div>
-          </section>
-
-          <section className="profile-card card">
-            <div className="section-header">
-              <h2>Skills</h2>
-              <span className="section-count">{parsedSkills.length}</span>
-            </div>
-            <div className="pill-wrap">
-              {parsedSkills.length > 0 ? (
-                parsedSkills.map((skill, index) => (
-                  <span key={`${skill}-${index}`} className="skill-pill">
-                    {skill}
-                  </span>
-                ))
-              ) : (
-                <p className="empty-copy">No skills were extracted.</p>
-              )}
-            </div>
-          </section>
+        <div className="profile-actions">
+          <button
+            className="primary-button"
+            onClick={() => {
+              setActionNotice(null);
+              setIsEditing(true);
+            }}
+            disabled={busy || isEditing}
+          >
+            Edit profile
+          </button>
+          <button className="secondary-button" onClick={handleDownload} disabled={busy}>
+            {pendingAction === 'download' ? 'Downloading…' : 'Download original'}
+          </button>
+          <button className="secondary-button" onClick={handleReparse} disabled={busy || isEditing}>
+            {pendingAction === 'reparse' ? 'Parsing again…' : 'Parse again'}
+          </button>
+          <button className="secondary-button danger-button" onClick={handleDelete} disabled={busy}>
+            {pendingAction === 'delete' ? 'Deleting…' : 'Delete'}
+          </button>
         </div>
+      </header>
 
-        <section className="profile-card card">
-          <div className="section-header">
-            <h2>Experience</h2>
-            <span className="section-count">{parsedExperience.length}</span>
-          </div>
-          <div className="stack-list">
-            {parsedExperience.length > 0 ? (
-              parsedExperience.map((experience, index) => (
-                <article key={`${resume.id}-exp-${index}`} className="stack-card">
-                  <div className="stack-title">{experience.job_title || experience.role || 'Role not provided'}</div>
-                  <div className="stack-subtitle">{experience.company_name || experience.company || 'Company not provided'}</div>
-                  <div className="stack-meta">
-                    {[experience.employment_type, fieldValue(experience.start_date)].filter(Boolean).join(' | ')}
-                    {experience.end_date || experience.currently_working
-                      ? ` - ${experience.currently_working ? 'Present' : fieldValue(experience.end_date)}`
-                      : ''}
-                  </div>
-                  {experience.description && <p className="stack-description">{experience.description}</p>}
-                </article>
-              ))
-            ) : (
-              <p className="empty-copy">No experience entries were extracted.</p>
+      {actionNotice && (
+        <div className={`notice notice-${actionNotice.type}`} role={actionNotice.type === 'error' ? 'alert' : 'status'}>
+          {actionNotice.text}
+        </div>
+      )}
+
+      {isEditing ? (
+        <EditProfileForm
+          data={resume.data}
+          onSave={handleSave}
+          onCancel={() => setIsEditing(false)}
+          isSaving={pendingAction === 'save'}
+        />
+      ) : (
+        <div className="profile-layout">
+          <div className="profile-main">
+            {personal.summary && (
+              <section className="profile-card card">
+                <h2 className="section-title">Summary</h2>
+                <p className="summary-text">{personal.summary}</p>
+              </section>
             )}
-          </div>
-        </section>
 
-        <div className="profile-grid">
-          <section className="profile-card card">
-            <div className="section-header">
-              <h2>Education</h2>
-              <span className="section-count">{parsedEducation.length}</span>
-            </div>
-            <div className="stack-list">
+            <section className="profile-card card">
+              <div className="section-header">
+                <h2 className="section-title">Experience</h2>
+                <span className="section-count">{parsedExperience.length}</span>
+              </div>
+              {parsedExperience.length > 0 ? (
+                <ol className="timeline">
+                  {parsedExperience.map((experience, index) => (
+                    <li key={`${resume.id}-exp-${index}`} className="timeline-item">
+                      <div className="stack-title">{experience.job_title || experience.role || 'Role not found'}</div>
+                      <div className="stack-subtitle">
+                        {[experience.company_name || experience.company, experience.employment_type].filter(Boolean).join(', ') ||
+                          'Company not found'}
+                      </div>
+                      <div className="stack-meta">{dateRange(experience.start_date, experience.end_date, experience.currently_working)}</div>
+                      {experience.description && <p className="stack-description">{experience.description}</p>}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="empty-copy">No experience was found in this resume.</p>
+              )}
+            </section>
+
+            <section className="profile-card card">
+              <div className="section-header">
+                <h2 className="section-title">Projects</h2>
+                <span className="section-count">{parsedProjects.length}</span>
+              </div>
+              {parsedProjects.length > 0 ? (
+                <div className="stack-list">
+                  {parsedProjects.map((project, index) => (
+                    <article key={`${resume.id}-project-${index}`} className="stack-card">
+                      <div className="stack-title">{project.project_name || project.name || 'Untitled project'}</div>
+                      {project.technologies_used && <div className="stack-subtitle">{fieldValue(project.technologies_used)}</div>}
+                      {project.project_description && <p className="stack-description">{project.project_description}</p>}
+                      {(project.github_link || project.project_link) && (
+                        <div className="stack-links">
+                          {project.github_link && <ExternalLink value={project.github_link} />}
+                          {project.project_link && <ExternalLink value={project.project_link} />}
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className="empty-copy">No projects were found in this resume.</p>
+              )}
+            </section>
+
+            <section className="profile-card card">
+              <div className="section-header">
+                <h2 className="section-title">Education</h2>
+                <span className="section-count">{parsedEducation.length}</span>
+              </div>
               {parsedEducation.length > 0 ? (
-                parsedEducation.map((education, index) => (
-                  <article key={`${resume.id}-edu-${index}`} className="stack-card">
-                    <div className="stack-title">{education.institution_name || 'Institution not provided'}</div>
-                    <div className="stack-subtitle">{education.degree || 'Degree not provided'}</div>
-                    <div className="stack-meta">
-                      {education.start_year || 'N/A'}
-                      {education.end_year ? ` - ${education.end_year}` : ''}
-                      {education.cgpa ? ` | CGPA ${education.cgpa}` : ''}
-                    </div>
-                    {education.specialization && <p className="stack-description">{education.specialization}</p>}
-                  </article>
-                ))
+                <div className="stack-list">
+                  {parsedEducation.map((education, index) => (
+                    <article key={`${resume.id}-edu-${index}`} className="stack-card">
+                      <div className="stack-title">{education.institution_name || 'Institution not found'}</div>
+                      <div className="stack-subtitle">
+                        {[education.degree, education.specialization].filter(Boolean).join(', ') || 'Degree not found'}
+                      </div>
+                      <div className="stack-meta">
+                        {[
+                          education.start_year || education.end_year
+                            ? `${education.start_year || '?'} to ${education.end_year || '?'}`
+                            : null,
+                          education.cgpa ? `CGPA ${education.cgpa}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(', ')}
+                      </div>
+                    </article>
+                  ))}
+                </div>
               ) : (
-                <p className="empty-copy">No education entries were extracted.</p>
+                <p className="empty-copy">No education was found in this resume.</p>
               )}
-            </div>
-          </section>
+            </section>
 
-          <section className="profile-card card">
-            <div className="section-header">
-              <h2>Certifications</h2>
-              <span className="section-count">{parsedCertifications.length}</span>
-            </div>
-            <div className="stack-list">
+            <section className="profile-card card">
+              <div className="section-header">
+                <h2 className="section-title">Certifications</h2>
+                <span className="section-count">{parsedCertifications.length}</span>
+              </div>
               {parsedCertifications.length > 0 ? (
-                parsedCertifications.map((certification, index) => (
-                  <article key={`${resume.id}-cert-${index}`} className="stack-card">
-                    <div className="stack-title">{certification.certification_name || 'Certification not provided'}</div>
-                    <div className="stack-subtitle">{certification.issuing_organization || 'Issuer not provided'}</div>
-                    <div className="stack-meta">
-                      {certification.issue_date || 'Issue date not available'}
-                      {certification.expiry_date ? ` - ${certification.expiry_date}` : ''}
-                    </div>
-                    {certification.credential_id && <p className="stack-description">Credential ID: {certification.credential_id}</p>}
-                  </article>
-                ))
+                <div className="stack-list">
+                  {parsedCertifications.map((certification, index) => (
+                    <article key={`${resume.id}-cert-${index}`} className="stack-card">
+                      <div className="stack-title">{certification.certification_name || 'Certification not found'}</div>
+                      {certification.issuing_organization && (
+                        <div className="stack-subtitle">{certification.issuing_organization}</div>
+                      )}
+                      {(certification.issue_date || certification.expiry_date) && (
+                        <div className="stack-meta">
+                          {certification.issue_date ? `Issued ${String(certification.issue_date).slice(0, 10)}` : ''}
+                          {certification.issue_date && certification.expiry_date ? ', ' : ''}
+                          {certification.expiry_date ? `expires ${String(certification.expiry_date).slice(0, 10)}` : ''}
+                        </div>
+                      )}
+                      {certification.credential_id && (
+                        <div className="stack-meta">Credential ID {certification.credential_id}</div>
+                      )}
+                    </article>
+                  ))}
+                </div>
               ) : (
-                <p className="empty-copy">No certification entries were extracted.</p>
+                <p className="empty-copy">No certifications were found in this resume.</p>
               )}
-            </div>
-          </section>
+            </section>
+          </div>
+
+          <aside className="profile-side">
+            <section className="profile-card card">
+              <h2 className="section-title">Contact</h2>
+              <dl className="detail-list">
+                <div className="detail-row">
+                  <dt>Email</dt>
+                  <dd>{personal.email ? <a href={`mailto:${personal.email}`}>{personal.email}</a> : <Missing />}</dd>
+                </div>
+                <div className="detail-row">
+                  <dt>Phone</dt>
+                  <dd>{personal.phone || <Missing />}</dd>
+                </div>
+                <div className="detail-row">
+                  <dt>LinkedIn</dt>
+                  <dd>{personal.linkedin ? <ExternalLink value={personal.linkedin} /> : <Missing />}</dd>
+                </div>
+                <div className="detail-row">
+                  <dt>GitHub</dt>
+                  <dd>{personal.github ? <ExternalLink value={personal.github} /> : <Missing />}</dd>
+                </div>
+                <div className="detail-row">
+                  <dt>Portfolio</dt>
+                  <dd>{personal.portfolio ? <ExternalLink value={personal.portfolio} /> : <Missing />}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <section className="profile-card card">
+              <div className="section-header">
+                <h2 className="section-title">Skills</h2>
+                <span className="section-count">{parsedSkills.length}</span>
+              </div>
+              {parsedSkills.length > 0 ? (
+                <div className="pill-wrap">
+                  {parsedSkills.map((skill, index) => (
+                    <Link
+                      key={`${skill}-${index}`}
+                      className="skill-pill"
+                      to={`/results?skill=${encodeURIComponent(skill)}`}
+                      title={`Candidates with ${skill}`}
+                    >
+                      {skill}
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="empty-copy">No skills were found in this resume.</p>
+              )}
+            </section>
+
+            <section className="profile-card card">
+              <h2 className="section-title">Source</h2>
+              <dl className="detail-list">
+                <div className="detail-row">
+                  <dt>File</dt>
+                  <dd className="break">{fieldValue(resume.originalName)}</dd>
+                </div>
+                <div className="detail-row">
+                  <dt>Parsed</dt>
+                  <dd>{formatDateTime(resume.parsedAt || resume.uploadedAt)}</dd>
+                </div>
+                <div className="detail-row">
+                  <dt>Confidence</dt>
+                  <dd>{formatPercent(getConfidence(resume))}</dd>
+                </div>
+                <div className="detail-row">
+                  <dt>Resume ID</dt>
+                  <dd>{resume.id}</dd>
+                </div>
+              </dl>
+              <details className="raw-data">
+                <summary>Show raw extracted data</summary>
+                <pre className="json-preview">{JSON.stringify(resume.data || {}, null, 2)}</pre>
+              </details>
+            </section>
+          </aside>
         </div>
-
-        <section className="profile-card card">
-          <div className="section-header">
-            <h2>Projects</h2>
-            <span className="section-count">{parsedProjects.length}</span>
-          </div>
-          <div className="stack-list">
-            {parsedProjects.length > 0 ? (
-              parsedProjects.map((project, index) => (
-                <article key={`${resume.id}-project-${index}`} className="stack-card">
-                  <div className="stack-title">{project.project_name || project.name || 'Project not provided'}</div>
-                  <div className="stack-subtitle">{fieldValue(project.technologies_used)}</div>
-                  {project.project_description && <p className="stack-description">{project.project_description}</p>}
-                  <div className="stack-meta">
-                    {project.github_link || project.project_link ? (
-                      <>
-                        {project.github_link && <ExternalLink value={project.github_link} />}
-                        {project.github_link && project.project_link && ' | '}
-                        {project.project_link && <ExternalLink value={project.project_link} />}
-                      </>
-                    ) : (
-                      'No links extracted'
-                    )}
-                  </div>
-                </article>
-              ))
-            ) : (
-              <p className="empty-copy">No project entries were extracted.</p>
-            )}
-          </div>
-        </section>
-
-        <section className="profile-card card">
-          <div className="section-header">
-            <h2>Raw Parsed Data</h2>
-          </div>
-          <pre className="json-preview profile-json">{JSON.stringify(resume.data || {}, null, 2)}</pre>
-        </section>
-        </>
-        )}
-      </div>
+      )}
     </div>
   );
 };

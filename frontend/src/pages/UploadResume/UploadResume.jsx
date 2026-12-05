@@ -210,60 +210,36 @@ const UploadResume = () => {
     <div className="upload-page">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Upload Resumes</h1>
+          <h1 className="page-title">Upload resumes</h1>
           <p className="page-subtitle">
-            Each file is uploaded to the parser service and then parsed into a candidate profile.
+            Add PDF or DOCX files. Each one is uploaded, read, and saved as a candidate profile you can review.
           </p>
-        </div>
-        <div className="upload-stats">
-          <span className="stat-chip">Ready: {readyCount}</span>
-          <span className="stat-chip">Parsing: {parsingCount}</span>
-          <span className="stat-chip">Parsed: {parsedCount}</span>
         </div>
       </div>
 
-      <div className="upload-container card">
-        <div
-          className={`drop-zone ${isDragging ? 'drag-active' : ''}`}
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-        >
-          <div className="drop-icon">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
-          </div>
-          <h3>Select files or drag and drop here</h3>
-          <p>Supported formats: PDF, DOCX (Max 5 MB per file)</p>
-
-          <input
-            type="file"
-            id="file-upload"
-            multiple
-            className="file-input-hidden"
-            onChange={handleFileSelect}
-            accept=".pdf,.docx"
-          />
-          <label htmlFor="file-upload" className="secondary-button browse-btn">
-            Browse Files
-          </label>
+      <div
+        className={`drop-zone ${isDragging ? 'drag-active' : ''}`}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        <div className="drop-icon" aria-hidden="true">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.6" d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5zM14 3v5h5M12 18v-6m0 0l-2.5 2.5M12 12l2.5 2.5"></path></svg>
         </div>
+        <h2>{isDragging ? 'Drop to add these files' : 'Drag resumes here'}</h2>
+        <p>PDF or DOCX, up to 5 MB each. You can add several at once.</p>
 
-        <div className="upload-toolbar">
-          <button
-            className="primary-button"
-            onClick={() => processBatch()}
-            disabled={isProcessing || !hasSelectableFiles}
-          >
-            {isProcessing ? 'Uploading and parsing...' : 'Upload & Parse'}
-          </button>
-          <button
-            className="text-button"
-            onClick={clearCompleted}
-            disabled={isProcessing}
-          >
-            Clear finished items
-          </button>
-        </div>
+        <input
+          type="file"
+          id="file-upload"
+          multiple
+          className="file-input-hidden"
+          onChange={handleFileSelect}
+          accept=".pdf,.docx"
+        />
+        <label htmlFor="file-upload" className="secondary-button browse-btn">
+          Choose files
+        </label>
       </div>
 
       {notice && (
@@ -275,9 +251,14 @@ const UploadResume = () => {
       {files.length > 0 && (
         <div className="file-list-container card">
           <div className="card-header">
-            <h2>Selected Files ({files.length})</h2>
+            <div>
+              <h2>Files</h2>
+              <p className="panel-subtitle">
+                {readyCount} ready, {parsingCount} parsing, {parsedCount} parsed
+              </p>
+            </div>
             <button className="text-button" onClick={() => setFiles([])} disabled={isProcessing}>
-              Clear All
+              Remove all
             </button>
           </div>
           <div className="card-body">
@@ -291,8 +272,8 @@ const UploadResume = () => {
                       </div>
                       <div className="file-text">
                         <div className="file-name" title={item.file.name}>{item.file.name}</div>
-                        <div className="file-size">{(item.file.size / 1024 / 1024).toFixed(2)} MB</div>
                         <div className="file-meta">
+                          <span className="file-size">{(item.file.size / 1024 / 1024).toFixed(2)} MB</span>
                           <span className={`status-pill status-${item.status}`}>{renderStatus(item)}</span>
                           {item.status === 'parsed' && <ConfidencePill value={getConfidence(item.parsedResume)} />}
                         </div>
@@ -336,8 +317,22 @@ const UploadResume = () => {
             </ul>
           </div>
           <div className="card-footer upload-footer">
-            <div className="footer-note">
-              {isProcessing ? 'Processing resumes against the parser service...' : 'Files are processed one at a time: upload first, then parse.'}
+            <span className="footer-note">
+              {isProcessing ? 'Working through the files one at a time…' : 'Files are processed one at a time.'}
+            </span>
+            <div className="upload-footer-actions">
+              <button className="text-button" onClick={clearCompleted} disabled={isProcessing}>
+                Clear finished
+              </button>
+              <button
+                className="primary-button"
+                onClick={() => processBatch()}
+                disabled={isProcessing || !hasSelectableFiles}
+              >
+                {isProcessing
+                  ? 'Uploading and parsing…'
+                  : `Upload and parse${readyCount > 0 ? ` ${readyCount} ${readyCount === 1 ? 'file' : 'files'}` : ''}`}
+              </button>
             </div>
           </div>
         </div>

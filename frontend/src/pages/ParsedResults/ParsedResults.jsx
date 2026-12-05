@@ -6,6 +6,7 @@ import {
   getCandidateName,
   getConfidence,
   getConfidenceBand,
+  getInitials,
   sortByMostRecent,
 } from '../../utils/resumeFormat';
 import { downloadCsv } from '../../utils/csvExport';
@@ -37,10 +38,10 @@ const SORT_OPTIONS = [
 const getExperienceSummary = (resume) => {
   const experience = resume?.data?.experience;
   if (!Array.isArray(experience) || experience.length === 0) {
-    return 'No experience entries';
+    return 'None found';
   }
 
-  return `${experience.length} role${experience.length === 1 ? '' : 's'} extracted`;
+  return `${experience.length} role${experience.length === 1 ? '' : 's'}`;
 };
 
 const ParsedResults = () => {
@@ -165,32 +166,39 @@ const ParsedResults = () => {
     <div className="results-page">
       <div className="page-header">
         <div>
-          <h1 className="page-title">Parsed Results</h1>
+          <h1 className="page-title">Candidates</h1>
           <p className="page-subtitle">
-            Browse parsed resumes and open a dedicated profile view for each candidate.
+            {resumes.length} parsed {resumes.length === 1 ? 'resume' : 'resumes'} with {totalSkills} skills extracted.
+            Open a candidate to review or correct their profile.
           </p>
         </div>
-        <div className="header-controls">
-          <div className="search-box">
-            <svg className="search-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input
-              type="text"
-              placeholder="Search by name, email, skill, or filename..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-          <button className="secondary-button icon-only" onClick={() => loadResumes(true)} disabled={isRefreshing} aria-label="Refresh results" title="Refresh results">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" width="20" height="20">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8 8 0 004.582 9m0 0H9m11 11v-5h-.581m0 0A8 8 0 0119.418 15m0 0H15" />
-            </svg>
+        <div className="page-actions">
+          <button
+            className="secondary-button"
+            onClick={() => loadResumes(true)}
+            disabled={isRefreshing}
+          >
+            {isRefreshing ? 'Refreshing…' : 'Refresh'}
+          </button>
+          <button className="secondary-button" onClick={handleExport} disabled={filteredResumes.length === 0}>
+            {hasFilters ? `Export ${filteredResumes.length} as CSV` : 'Export CSV'}
           </button>
         </div>
       </div>
 
       <div className="results-filters">
+        <div className="search-box">
+          <svg className="search-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M21 21l-5.2-5.2M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" />
+          </svg>
+          <input
+            type="search"
+            placeholder="Name, email, skill or file name"
+            aria-label="Search candidates"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
         <label className="filter-field">
           <span>Confidence</span>
           <select value={confidenceFilter} onChange={(e) => setParam('confidence', e.target.value)}>
@@ -225,22 +233,11 @@ const ParsedResults = () => {
             ))}
           </select>
         </label>
-        <div className="filter-actions">
-          {hasFilters && (
-            <button className="text-button" onClick={() => setSearchParams(sortKey === 'recent' ? {} : { sort: sortKey }, { replace: true })}>
-              Clear filters
-            </button>
-          )}
-          <button className="secondary-button" onClick={handleExport} disabled={filteredResumes.length === 0}>
-            Export CSV ({filteredResumes.length})
+        {hasFilters && (
+          <button className="text-button filter-clear" onClick={() => setSearchParams(sortKey === 'recent' ? {} : { sort: sortKey }, { replace: true })}>
+            Clear filters
           </button>
-        </div>
-      </div>
-
-      <div className="results-summary">
-        <span className="summary-chip">Total parsed: {resumes.length}</span>
-        <span className="summary-chip">Displayed: {filteredResumes.length}</span>
-        <span className="summary-chip">Total skills extracted: {totalSkills}</span>
+        )}
       </div>
 
       {error && <div className="notice notice-error">{error}</div>}
@@ -250,13 +247,15 @@ const ParsedResults = () => {
           <table className="results-table">
             <thead>
               <tr>
-                <th>Candidate</th>
-                <th>Email</th>
-                <th>Experience</th>
-                <th>Skills</th>
-                <th>Confidence</th>
-                <th>Parsed At</th>
-                <th>Actions</th>
+                <th scope="col">Candidate</th>
+                <th scope="col">Email</th>
+                <th scope="col">Experience</th>
+                <th scope="col" className="numeric">Skills</th>
+                <th scope="col">Confidence</th>
+                <th scope="col">Parsed</th>
+                <th scope="col">
+                  <span className="visually-hidden">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -264,21 +263,23 @@ const ParsedResults = () => {
                 <tr key={resume.id}>
                   <td>
                     <div className="candidate-name-cell">
-                      <div className="avatar-sm">{getCandidateName(resume).charAt(0).toUpperCase()}</div>
-                      <div>
-                        <div className="font-medium">{getCandidateName(resume)}</div>
+                      <div className="avatar-sm" aria-hidden="true">{getInitials(getCandidateName(resume))}</div>
+                      <div className="candidate-text">
+                        <div className="candidate-name">{getCandidateName(resume)}</div>
                         <div className="candidate-file">{resume.originalName || 'Uploaded resume'}</div>
                       </div>
                     </div>
                   </td>
-                  <td>{resume.data?.personalInfo?.email || 'Not provided'}</td>
+                  <td className={resume.data?.personalInfo?.email ? 'cell-email' : 'cell-missing'}>
+                    {resume.data?.personalInfo?.email || 'Not found'}
+                  </td>
                   <td>{getExperienceSummary(resume)}</td>
-                  <td>{Array.isArray(resume.data?.skills) ? resume.data.skills.length : 0}</td>
+                  <td className="numeric">{Array.isArray(resume.data?.skills) ? resume.data.skills.length : 0}</td>
                   <td><ConfidencePill value={getConfidence(resume)} /></td>
-                  <td>{formatDateTime(resume.parsedAt || resume.uploadedAt)}</td>
-                  <td>
+                  <td className="cell-date">{formatDateTime(resume.parsedAt || resume.uploadedAt)}</td>
+                  <td className="cell-action">
                     <button className="text-button" onClick={() => navigate(`/results/${resume.id}`)}>
-                      View Profile
+                      Open
                     </button>
                   </td>
                 </tr>
@@ -286,9 +287,11 @@ const ParsedResults = () => {
 
               {!isLoading && filteredResumes.length === 0 && (
                 <tr>
-                  <td colSpan="7" className="text-center py-8">
-                    <p className="text-muted">
-                      {hasFilters ? 'No parsed resumes match your search and filters.' : 'No parsed resumes have been saved yet.'}
+                  <td colSpan="7" className="table-state">
+                    <p>
+                      {hasFilters
+                        ? 'No candidates match these filters. Try a different search or clear the filters.'
+                        : 'No candidates yet. Upload resumes to see them here.'}
                     </p>
                   </td>
                 </tr>
@@ -296,8 +299,8 @@ const ParsedResults = () => {
 
               {isLoading && (
                 <tr>
-                  <td colSpan="7" className="text-center py-8">
-                    <p className="text-muted">Loading parsed resumes from the service...</p>
+                  <td colSpan="7" className="table-state" role="status">
+                    <p>Loading candidates…</p>
                   </td>
                 </tr>
               )}
@@ -307,11 +310,9 @@ const ParsedResults = () => {
 
         <div className="card-footer pagination">
           <span className="text-muted">
-            {isRefreshing
-              ? 'Refreshing from service...'
-              : filteredResumes.length === 0
-                ? `Showing 0 of ${resumes.length} parsed resumes`
-                : `Showing ${currentPage * PAGE_SIZE + 1}-${currentPage * PAGE_SIZE + pagedResumes.length} of ${filteredResumes.length} matching (${resumes.length} total)`}
+            {filteredResumes.length === 0
+              ? `0 of ${resumes.length} candidates`
+              : `${currentPage * PAGE_SIZE + 1}–${currentPage * PAGE_SIZE + pagedResumes.length} of ${filteredResumes.length}${hasFilters ? ` matching (${resumes.length} total)` : ''}`}
           </span>
           <div className="pagination-controls">
             <button className="text-button" onClick={() => setPage(currentPage - 1)} disabled={currentPage === 0}>

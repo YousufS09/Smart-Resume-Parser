@@ -1,15 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { extractErrorMessage, resumeApi } from '../../services/resumeApi';
 import {
   formatDateTime,
   formatPercent,
   getCandidateName,
   getConfidence,
+  getConfidenceBand,
   getInitials,
   sortByMostRecent,
 } from '../../utils/resumeFormat';
+import ConfidencePill from '../../components/ConfidencePill';
 import './Dashboard.css';
+
+// Same bands as the confidence filter on the Candidates page
+const BANDS = [
+  { key: 'high', label: 'High', range: '90% and above' },
+  { key: 'medium', label: 'Medium', range: '75% to 89%' },
+  { key: 'low', label: 'Low', range: 'Below 75%' },
+  { key: 'none', label: 'No score', range: 'Not scored' },
+];
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -35,28 +45,24 @@ const Dashboard = () => {
     loadDashboardData();
   }, [loadDashboardData]);
 
-  const dashboardStats = useMemo(() => {
-    const totalResumes = resumes.length;
-    const totalSkills = resumes.reduce((count, resume) => {
-      const skills = Array.isArray(resume.data?.skills) ? resume.data.skills.length : 0;
-      return count + skills;
-    }, 0);
-    const candidatesWithEmail = resumes.filter((resume) => Boolean(resume.data?.personalInfo?.email)).length;
+  const stats = useMemo(() => {
+    const total = resumes.length;
+    const withEmail = resumes.filter((resume) => Boolean(resume.data?.personalInfo?.email)).length;
     // Resumes without a score are left out of the average instead of counting as 0%
-    const confidenceValues = resumes.map(getConfidence).filter((value) => value !== null);
-    const averageConfidence = confidenceValues.length
-      ? confidenceValues.reduce((sum, value) => sum + value, 0) / confidenceValues.length
-      : null;
-    const highConfidence = confidenceValues.filter((value) => value >= 0.85).length;
+    const scores = resumes.map(getConfidence).filter((value) => value !== null);
+    const averageConfidence = scores.length ? scores.reduce((sum, value) => sum + value, 0) / scores.length : null;
+
+    const bandCounts = Object.fromEntries(BANDS.map((band) => [band.key, 0]));
+    for (const resume of resumes) {
+      bandCounts[getConfidenceBand(getConfidence(resume)).key] += 1;
+    }
 
     return {
-      totalResumes,
-      totalSkills,
-      candidatesWithEmail,
+      total,
       averageConfidence,
-      highConfidence,
-      latestParsedAt: resumes[0]?.parsedAt || resumes[0]?.uploadedAt || null,
-      latestCandidate: resumes[0] || null,
+      needsReview: bandCounts.low,
+      emailCoverage: total ? withEmail / total : null,
+      bandCounts,
     };
   }, [resumes]);
 
@@ -77,263 +83,196 @@ const Dashboard = () => {
       }
     }
 
-    return [...counts.values()].sort((left, right) => right.count - left.count).slice(0, 6);
+    return [...counts.values()].sort((left, right) => right.count - left.count).slice(0, 8);
   }, [resumes]);
 
-  const recentResumes = useMemo(() => resumes.slice(0, 5), [resumes]);
+  const recentResumes = useMemo(() => resumes.slice(0, 6), [resumes]);
+  const maxSkillCount = topSkills[0]?.count || 1;
 
-  const confidenceBuckets = useMemo(() => {
-    // Ordered from highest threshold down, so every score falls into exactly one band
-    const buckets = [
-      { label: '90% and above', min: 0.9, count: 0 },
-      { label: '75% to 89%', min: 0.75, count: 0 },
-      { label: 'Below 75%', min: -Infinity, count: 0 },
-      { label: 'No score', min: null, count: 0 },
-    ];
+  const header = (
+    <div className="page-header">
+      <div>
+        <h1 className="page-title">Overview</h1>
+        <p className="page-subtitle">Your parsed resumes, how complete they are, and what needs a second look.</p>
+      </div>
+    </div>
+  );
 
-    for (const resume of resumes) {
-      const score = getConfidence(resume);
-      const bucket = score === null
-        ? buckets[buckets.length - 1]
-        : buckets.find((entry) => entry.min !== null && score >= entry.min);
-      bucket.count += 1;
-    }
+  if (isLoading) {
+    return (
+      <div className="dashboard-page">
+        {header}
+        <div className="card dashboard-state" role="status">
+          Loading your resumes…
+        </div>
+      </div>
+    );
+  }
 
-    return buckets.filter((bucket) => bucket.min !== null || bucket.count > 0);
-  }, [resumes]);
+  if (error) {
+    return (
+      <div className="dashboard-page">
+        {header}
+        <div className="card dashboard-state">
+          <div className="notice notice-error">{error}</div>
+          <button className="secondary-button" onClick={loadDashboardData}>
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (stats.total === 0) {
+    return (
+      <div className="dashboard-page">
+        {header}
+        <div className="card dashboard-empty">
+          <h2>No resumes yet</h2>
+          <p>
+            Upload a PDF or DOCX resume. It is turned into a candidate profile with contact details, skills,
+            experience and education that you can review and correct.
+          </p>
+          <Link className="primary-button" to="/upload">
+            Upload your first resume
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="dashboard-page">
-      <section className="dashboard-hero">
-        <div className="hero-copy">
-          <span className="hero-eyebrow">Workspace overview</span>
-          <h1>Resume operations at a glance</h1>
-          <p>
-            Live parsing metrics, candidate activity, and data quality signals from the resume service.
-          </p>
-          <div className="hero-actions">
-            <button className="primary-button" onClick={() => navigate('/upload')}>
-              Upload resume
-            </button>
-            <button className="secondary-button" onClick={() => navigate('/results')}>
-              Open parsed results
-            </button>
-          </div>
-        </div>
+      {header}
 
-        <div className="hero-panel">
-          <div className="hero-panel-card">
-            <span className="panel-label">Latest parse</span>
-            <strong>{dashboardStats.latestCandidate ? getCandidateName(dashboardStats.latestCandidate) : 'No parsed resumes yet'}</strong>
-            <span>{formatDateTime(dashboardStats.latestParsedAt)}</span>
-          </div>
-          <div className="hero-panel-card">
-            <span className="panel-label">Average confidence</span>
-            <strong>{formatPercent(dashboardStats.averageConfidence)}</strong>
-            <span>{dashboardStats.highConfidence} high-confidence parses</span>
-          </div>
-          <div className="hero-panel-card">
-            <span className="panel-label">Contact coverage</span>
-            <strong>{dashboardStats.totalResumes ? formatPercent(dashboardStats.candidatesWithEmail / dashboardStats.totalResumes) : '0%'}</strong>
-            <span>Email extracted from parsed resumes</span>
-          </div>
+      <section className="metric-strip card" aria-label="Summary">
+        <div className="metric">
+          <span className="metric-label">Candidates</span>
+          <span className="metric-value">{stats.total}</span>
+          <span className="metric-note">Parsed resumes in your account</span>
+        </div>
+        <div className="metric">
+          <span className="metric-label">Average confidence</span>
+          <span className="metric-value">{formatPercent(stats.averageConfidence)}</span>
+          <span className="metric-note">How completely fields were extracted</span>
+        </div>
+        <Link className="metric metric-link" to="/results?confidence=low">
+          <span className="metric-label">Needs review</span>
+          <span className={`metric-value ${stats.needsReview > 0 ? 'metric-value-attention' : ''}`}>
+            {stats.needsReview}
+          </span>
+          <span className="metric-note">Confidence below 75%</span>
+        </Link>
+        <div className="metric">
+          <span className="metric-label">Email found</span>
+          <span className="metric-value">{formatPercent(stats.emailCoverage)}</span>
+          <span className="metric-note">Profiles with a contact email</span>
         </div>
       </section>
 
-      <section className="stats-grid metrics-grid">
-        <article className="stat-card">
-          <div className="stat-icon resumes">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-          </div>
-          <div className="stat-content">
-            <h3>Parsed resumes</h3>
-            <div className="stat-value">{dashboardStats.totalResumes}</div>
-            <div className="stat-trend positive">Records currently stored in the service</div>
-          </div>
-        </article>
-
-        <article className="stat-card">
-          <div className="stat-icon parsed">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
-            </svg>
-          </div>
-          <div className="stat-content">
-            <h3>Average confidence</h3>
-            <div className="stat-value">{formatPercent(dashboardStats.averageConfidence)}</div>
-            <div className="stat-trend positive">Profile completeness across parsed output</div>
-          </div>
-        </article>
-
-        <article className="stat-card">
-          <div className="stat-icon pending">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
-          <div className="stat-content">
-            <h3>High confidence parses</h3>
-            <div className="stat-value">{dashboardStats.highConfidence}</div>
-            <div className="stat-trend positive">Confidence at or above 85%</div>
-          </div>
-        </article>
-
-        <article className="stat-card">
-          <div className="stat-icon resumes">
-            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8V5m0 14v-3m6-4a6 6 0 11-12 0 6 6 0 0112 0z" />
-            </svg>
-          </div>
-          <div className="stat-content">
-            <h3>Total skills extracted</h3>
-            <div className="stat-value">{dashboardStats.totalSkills}</div>
-            <div className="stat-trend positive">Across all parsed candidate profiles</div>
-          </div>
-        </article>
-      </section>
-
-      <section className="dashboard-grid">
-        <div className="dashboard-panel card">
+      <div className="dashboard-columns">
+        <section className="card recent-panel">
           <div className="card-header">
-            <div>
-              <h2>Recent parsed resumes</h2>
-              <p className="panel-subtitle">Latest candidate records flowing into the parser pipeline.</p>
-            </div>
-            <button className="text-button" onClick={() => navigate('/results')}>
-              View all
-            </button>
+            <h2>Recently parsed</h2>
+            <Link className="text-button" to="/results">
+              All candidates
+            </Link>
           </div>
-          <div className="card-body">
-            {isLoading ? (
-              <div className="panel-empty">Loading parsed resumes...</div>
-            ) : error ? (
-              <div className="panel-empty error-state">
-                <p>{error}</p>
-                <button className="secondary-button" onClick={loadDashboardData}>
-                  Retry
-                </button>
-              </div>
-            ) : recentResumes.length > 0 ? (
-              <div className="recent-list">
-                {recentResumes.map((resume) => (
-                  <article key={resume.id} className="recent-row">
-                    <div className="recent-avatar">{getInitials(getCandidateName(resume))}</div>
-                    <div className="recent-main">
-                      <div className="recent-title-row">
-                        <h3>{getCandidateName(resume)}</h3>
-                        <span className="detail-badge">{formatPercent(getConfidence(resume))}</span>
-                      </div>
-                      <div className="recent-meta">
-                        <span>{resume.data?.personalInfo?.email || 'Email not extracted'}</span>
-                        <span>{Array.isArray(resume.data?.skills) ? `${resume.data.skills.length} skills` : '0 skills'}</span>
-                        <span>{formatDateTime(resume.parsedAt || resume.uploadedAt)}</span>
-                      </div>
-                    </div>
-                    <button className="text-button" onClick={() => navigate(`/results/${resume.id}`)}>
-                      Profile
-                    </button>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className="panel-empty">
-                <h3>No parsed resumes yet</h3>
-                <p>Upload a resume to populate the dashboard with live candidate data.</p>
-                <button className="primary-button" onClick={() => navigate('/upload')}>
-                  Upload first resume
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+          <ul className="recent-list">
+            {recentResumes.map((resume) => {
+              const name = getCandidateName(resume);
+              const skillCount = Array.isArray(resume.data?.skills) ? resume.data.skills.length : 0;
 
-        <div className="dashboard-panel card">
-          <div className="card-header">
-            <div>
-              <h2>Top extracted skills</h2>
-              <p className="panel-subtitle">Most common skills detected across stored resumes.</p>
-            </div>
-          </div>
-          <div className="card-body">
-            {topSkills.length > 0 ? (
-              <div className="skill-bars">
-                {topSkills.map((skill) => (
-                  <div key={skill.label} className="skill-bar-row">
-                    <div className="skill-bar-head">
-                      <span className="skill-name">{skill.label}</span>
-                      <span className="skill-count">{skill.count}</span>
-                    </div>
-                    <div className="skill-track">
-                      <div
-                        className="skill-fill"
-                        style={{ width: `${Math.max(8, Math.round((skill.count / dashboardStats.totalResumes) * 100))}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="panel-empty">
-                <p>No skills extracted yet.</p>
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
+              return (
+                <li key={resume.id}>
+                  <Link className="recent-row" to={`/results/${resume.id}`}>
+                    <span className="recent-avatar" aria-hidden="true">
+                      {getInitials(name)}
+                    </span>
+                    <span className="recent-main">
+                      <span className="recent-name">{name}</span>
+                      <span className="recent-meta">
+                        {resume.data?.personalInfo?.email || 'No email found'}
+                      </span>
+                    </span>
+                    <span className="recent-skills">
+                      {skillCount} {skillCount === 1 ? 'skill' : 'skills'}
+                    </span>
+                    <ConfidencePill value={getConfidence(resume)} />
+                    <span className="recent-date">{formatDateTime(resume.parsedAt || resume.uploadedAt)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
-      <section className="dashboard-grid dashboard-grid-bottom">
-        <div className="dashboard-panel card">
-          <div className="card-header">
-            <div>
-              <h2>Confidence distribution</h2>
-              <p className="panel-subtitle">How the parsed resumes spread across quality bands.</p>
+        <div className="dashboard-side">
+          <section className="card">
+            <div className="card-header">
+              <h2>Confidence</h2>
             </div>
-          </div>
-          <div className="card-body">
-            <div className="bucket-list">
-              {confidenceBuckets.map((bucket) => (
-                <div key={bucket.label} className="bucket-row">
-                  <div className="bucket-label">{bucket.label}</div>
-                  <div className="bucket-track">
-                    <div
-                      className="bucket-fill"
-                      style={{ width: `${dashboardStats.totalResumes ? Math.max(8, Math.round((bucket.count / dashboardStats.totalResumes) * 100)) : 0}%` }}
+            <div className="card-body">
+              <div className="band-bar" aria-hidden="true">
+                {BANDS.map((band) =>
+                  stats.bandCounts[band.key] > 0 ? (
+                    <span
+                      key={band.key}
+                      className={`band-segment band-${band.key}`}
+                      style={{ flexGrow: stats.bandCounts[band.key] }}
                     />
-                  </div>
-                  <div className="bucket-count">{bucket.count}</div>
-                </div>
-              ))}
+                  ) : null
+                )}
+              </div>
+              <ul className="band-legend">
+                {BANDS.map((band) => (
+                  <li key={band.key}>
+                    <button
+                      type="button"
+                      className="band-row"
+                      onClick={() => navigate(`/results?confidence=${band.key}`)}
+                      disabled={stats.bandCounts[band.key] === 0}
+                    >
+                      <span className={`band-swatch band-${band.key}`} aria-hidden="true" />
+                      <span className="band-name">{band.label}</span>
+                      <span className="band-range">{band.range}</span>
+                      <span className="band-count">{stats.bandCounts[band.key]}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
-          </div>
-        </div>
+          </section>
 
-        <div className="dashboard-panel card">
-          <div className="card-header">
-            <div>
-              <h2>Quick actions</h2>
-              <p className="panel-subtitle">Primary paths for adding and reviewing candidate data.</p>
+          <section className="card">
+            <div className="card-header">
+              <h2>Top skills</h2>
             </div>
-          </div>
-          <div className="card-body quick-actions">
-            <button className="secondary-button quick-action" onClick={() => navigate('/upload')}>
-              Upload and parse resumes
-            </button>
-            <button className="secondary-button quick-action" onClick={() => navigate('/results')}>
-              Review parsed results
-            </button>
-            {dashboardStats.latestCandidate && (
-              <button
-                className="secondary-button quick-action"
-                onClick={() => navigate(`/results/${dashboardStats.latestCandidate.id}`)}
-              >
-                Open latest candidate profile
-              </button>
-            )}
-          </div>
+            <div className="card-body">
+              {topSkills.length > 0 ? (
+                <ol className="skill-rank">
+                  {topSkills.map((skill) => (
+                    <li key={skill.label}>
+                      <Link className="skill-rank-row" to={`/results?skill=${encodeURIComponent(skill.label)}`}>
+                        <span className="skill-rank-name">{skill.label}</span>
+                        <span className="skill-rank-count">{skill.count}</span>
+                        <span className="skill-rank-track" aria-hidden="true">
+                          <span
+                            className="skill-rank-fill"
+                            style={{ width: `${Math.round((skill.count / maxSkillCount) * 100)}%` }}
+                          />
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="empty-copy">No skills were found in your resumes yet.</p>
+              )}
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </div>
   );
 };

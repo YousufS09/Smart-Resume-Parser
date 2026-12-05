@@ -1,55 +1,119 @@
 .auth-page {
   min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  background: var(--color-surface);
+}
+
+.auth-form-column {
+  display: flex;
+  flex-direction: column;
+  padding: 2rem clamp(1.25rem, 5vw, 4.5rem);
+}
+
+.auth-brand {
   display: flex;
   align-items: center;
-  justify-content: center;
-  padding: 1.5rem 1rem;
-  background: var(--color-background);
+  gap: 0.6rem;
+  font-weight: 700;
 }
 
 .auth-card {
   width: 100%;
-  max-width: 400px;
+  max-width: 380px;
+  margin: auto 0;
+  padding: 3rem 0;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  padding: 1.75rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  gap: 1.1rem;
 }
 
 .auth-heading {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
+  margin-bottom: 0.4rem;
 }
 
-.auth-eyebrow {
-  color: var(--color-text-muted);
-  font-size: 0.72rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+.auth-heading .page-subtitle {
+  font-size: var(--text-base);
+}
+
+.auth-submit {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 0.4rem;
+  font-size: var(--text-base);
+}
+
+.auth-switch {
+  font-size: var(--text-sm);
+  color: var(--color-slate);
 }
 
 .auth-card .notice {
   margin-bottom: 0;
 }
 
-.auth-submit {
-  width: 100%;
+/* ---------- Showcase: a resume with its extracted fields highlighted ---------- */
+
+.auth-showcase {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 3rem clamp(1.5rem, 5vw, 5rem);
+  background: var(--color-ground);
+  border-left: 1px solid var(--color-rule);
 }
 
-.auth-switch {
-  margin: 0;
-  text-align: center;
-  color: var(--color-text-muted);
-  font-size: 0.82rem;
+.sample-resume {
+  max-width: 460px;
+  padding: 2rem 2.1rem 2.2rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+  border-radius: 4px;
+  box-shadow: var(--shadow-pop);
+  transform: rotate(-1.2deg);
+  font-size: var(--text-sm);
+  line-height: 1.6;
 }
 
-.auth-switch a {
-  color: var(--color-primary);
+.sample-resume mark {
+  color: inherit;
+}
+
+.sample-name {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin-bottom: 0.2rem;
+}
+
+.sample-heading {
+  margin-top: 1.1rem;
+  margin-bottom: 0.25rem;
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid var(--color-rule);
   font-weight: 600;
+}
+
+.sample-text {
+  color: var(--color-slate);
+}
+
+.auth-showcase-caption {
+  max-width: 42ch;
+  color: var(--color-slate);
+}
+
+@media (max-width: 880px) {
+  .auth-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .auth-showcase {
+    display: none;
+  }
+
+  .auth-card {
+    margin: auto;
+  }
 }

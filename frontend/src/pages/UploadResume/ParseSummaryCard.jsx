@@ -23,10 +23,13 @@ const ParseSummaryCard = ({ resume, onClear }) => {
     <div className="card result-preview">
       <div className="card-header result-header">
         <div>
-          <h2>{data.personalInfo?.name || resume.originalName || 'Latest parsed resume'}</h2>
+          <div className="result-kicker">Just parsed</div>
+          <h2>
+            <span className="highlight-mark">{data.personalInfo?.name || resume.originalName || 'Unnamed candidate'}</span>
+          </h2>
           <div className="result-subtitle">
-            Latest parsed resume{resume.originalName ? ` · ${resume.originalName}` : ''}
-            {parser ? ` · ${parser}` : ''}
+            {resume.originalName && <span>{resume.originalName}</span>}
+            {parser && <span>{parser}</span>}
           </div>
         </div>
         <ConfidencePill value={getConfidence(resume)} />

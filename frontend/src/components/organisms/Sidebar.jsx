@@ -1,40 +1,74 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
+import { useAuth } from '../../context/useAuth';
+import { getInitials } from '../../utils/resumeFormat';
+import BrandMark from '../BrandMark';
 import './Sidebar.css';
 
+const NAV_ITEMS = [
+  {
+    to: '/dashboard',
+    label: 'Overview',
+    icon: 'M4 5h7v7H4zM13 5h7v4h-7zM13 11h7v8h-7zM4 14h7v5H4z',
+  },
+  {
+    to: '/upload',
+    label: 'Upload resumes',
+    icon: 'M12 15V4m0 0L8 8m4-4l4 4M5 15v3a2 2 0 002 2h10a2 2 0 002-2v-3',
+  },
+  {
+    to: '/results',
+    label: 'Candidates',
+    icon: 'M16 19v-1a4 4 0 00-4-4H8a4 4 0 00-4 4v1M10 10a3 3 0 100-6 3 3 0 000 6zM20 19v-1a4 4 0 00-3-3.87M15 4.13a3 3 0 010 5.74',
+  },
+];
+
 const Sidebar = ({ collapsed }) => {
+  const { user, logout } = useAuth();
+  const displayName = user?.fullName || user?.email || '';
+
   return (
     <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
       <div className="sidebar-brand">
-        <div className="brand-mark">
-          <div className="brand-icon"></div>
-        </div>
-        <div className="brand-copy">
-          <h2>ResumeAI</h2>
-          <span>Parsing operations</span>
-        </div>
+        <BrandMark />
+        <span className="brand-name">Smart Resume Parser</span>
       </div>
 
       <nav className="sidebar-nav" aria-label="Primary">
-        <NavLink to="/dashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} title="Dashboard">
-          <svg className="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-          </svg>
-          <span>Dashboard</span>
-        </NavLink>
-        <NavLink to="/upload" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} title="Upload Resume">
-          <svg className="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-          </svg>
-          <span>Upload Resume</span>
-        </NavLink>
-        <NavLink to="/results" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} title="Parsed Results">
-          <svg className="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-          </svg>
-          <span>Parsed Results</span>
-        </NavLink>
+        {NAV_ITEMS.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+            title={collapsed ? item.label : undefined}
+          >
+            <svg className="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d={item.icon} />
+            </svg>
+            <span className="nav-label">{item.label}</span>
+          </NavLink>
+        ))}
       </nav>
+
+      {/* Always shown, so Log out stays available even if the stored user details are missing */}
+      <div className="sidebar-account">
+        <div className="account-avatar" aria-hidden="true">
+          {getInitials(displayName || 'You')}
+        </div>
+        <div className="account-copy">
+          <span className="account-name">{user?.fullName || 'Your account'}</span>
+          {user?.email && (
+            <span className="account-email" title={user.email}>
+              {user.email}
+            </span>
+          )}
+        </div>
+        <button className="icon-button account-logout" type="button" onClick={logout} aria-label="Log out" title="Log out">
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M15 12H4m0 0l3.5-3.5M4 12l3.5 3.5M10 5V4a1 1 0 011-1h8a1 1 0 011 1v16a1 1 0 01-1 1h-8a1 1 0 01-1-1v-1" />
+          </svg>
+        </button>
+      </div>
     </aside>
   );
 };
