@@ -16,6 +16,12 @@ router.post('/register', authLimiter, authController.register);
 // POST /api/auth/login - Returns { user, token }
 router.post('/login', authLimiter, authController.login);
 
+// POST /api/auth/forgot-password - Emails a one-time reset link; same response whether or not the email exists
+router.post('/forgot-password', authLimiter, authController.forgotPassword);
+
+// POST /api/auth/reset-password - { token, password }; sets the new password and returns { user, token }
+router.post('/reset-password', authLimiter, authController.resetPassword);
+
 // GET /api/auth/me - Returns the logged-in user
 router.get('/me', requireAuth, authController.me);
 

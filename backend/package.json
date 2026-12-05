@@ -4,7 +4,7 @@
   "description": "Resume parsing API: uploads PDF/DOCX resumes, extracts structured data, stores it in PostgreSQL",
   "main": "src/server.js",
   "scripts": {
-    "test": "jest",
+    "test": "node --experimental-vm-modules --no-warnings=ExperimentalWarning node_modules/jest/bin/jest.js --runInBand",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "assign-legacy": "node scripts/assign-legacy-resumes.js"
@@ -27,8 +27,11 @@
     "jsonwebtoken": "^9.0.3",
     "mammoth": "^1.12.0",
     "multer": "^2.2.0",
+    "nodemailer": "^10.6.3",
     "pdf-parse": "^1.1.1",
-    "pg": "^8.22.0"
+    "pdf-to-img": "^7.0.2",
+    "pg": "^8.22.0",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "jest": "^30.4.2",

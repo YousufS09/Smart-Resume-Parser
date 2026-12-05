@@ -29,6 +29,8 @@ export const AuthProvider = ({ children }) => {
 
   const login = useCallback(async (credentials) => startSession(await authApi.login(credentials)), [startSession]);
   const register = useCallback(async (details) => startSession(await authApi.register(details)), [startSession]);
+  // A successful password reset logs the user in with the new password
+  const resetPassword = useCallback(async (details) => startSession(await authApi.resetPassword(details)), [startSession]);
 
   // Any API call answered with 401 (expired or invalid token) ends the session
   useEffect(() => {
@@ -37,8 +39,8 @@ export const AuthProvider = ({ children }) => {
   }, [expireSession]);
 
   const value = useMemo(
-    () => ({ token, user, isAuthenticated: Boolean(token), loggedOutByUser, login, register, logout }),
-    [token, user, loggedOutByUser, login, register, logout]
+    () => ({ token, user, isAuthenticated: Boolean(token), loggedOutByUser, login, register, resetPassword, logout }),
+    [token, user, loggedOutByUser, login, register, resetPassword, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

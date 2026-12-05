@@ -1,6 +1,7 @@
 const fs = require("fs/promises");
 const pdfParse = require("pdf-parse");
 const mammoth = require("mammoth");
+const ocrService = require("./ocrService");
 const { pool } = require("../config/db");
 
 // ---------------------------------------------------------------------------
@@ -603,7 +604,8 @@ const parseResumeWithGroq = async (plainText) => {
 // Text extraction
 // ---------------------------------------------------------------------------
 
-// source is the file contents (Buffer) or a path to the file on disk
+// source is the file contents (Buffer) or a path to the file on disk.
+// Returns { text, ocr } where ocr is true when the text was read from page images (scanned PDF).
 const toPlainText = async (source, mimeType) => {
   if (mimeType !== MIME_PDF && mimeType !== MIME_DOCX) {
     throw createHttpError(415, 'Unsupported file type. Only PDF and DOCX files can be parsed.');
@@ -613,11 +615,26 @@ const toPlainText = async (source, mimeType) => {
 
   if (mimeType === MIME_PDF) {
     const parsed = await pdfParse(buffer);
-    return normalizeWhitespace(parsed.text || '');
+    const text = normalizeWhitespace(parsed.text || '');
+
+    // A scanned PDF has no (or almost no) text layer: read the page images instead
+    if (ocrService.needsOcr(text) && ocrService.isOcrEnabled()) {
+      try {
+        const ocrText = normalizeWhitespace(await ocrService.ocrPdf(buffer));
+        if (ocrText.length > text.length) {
+          console.log('Resume text read with OCR.');
+          return { text: ocrText, ocr: true };
+        }
+      } catch (error) {
+        console.warn('OCR failed:', error.message);
+      }
+    }
+
+    return { text, ocr: false };
   }
 
   const result = await mammoth.extractRawText({ buffer });
-  return normalizeWhitespace(result.value || '');
+  return { text: normalizeWhitespace(result.value || ''), ocr: false };
 };
 
 /**
@@ -627,9 +644,10 @@ const toPlainText = async (source, mimeType) => {
  */
 exports.extractResumeData = async (source, mimeType) => {
   let plainText;
+  let usedOcr = false;
 
   try {
-    plainText = await toPlainText(source, mimeType);
+    ({ text: plainText, ocr: usedOcr } = await toPlainText(source, mimeType));
   } catch (error) {
     if (error.status) {
       throw error;
@@ -640,7 +658,12 @@ exports.extractResumeData = async (source, mimeType) => {
   }
 
   if (!plainText) {
-    throw createHttpError(422, 'No text could be extracted from the file. Scanned or image-only resumes are not supported.');
+    throw createHttpError(
+      422,
+      ocrService.isOcrEnabled()
+        ? 'No text could be read from the file, even with OCR. Check that the scan is clear and not blank.'
+        : 'No text could be extracted from the file. Scanned or image-only resumes need OCR, which is turned off.'
+    );
   }
 
   const ruleBasedData = buildParsedDataFromText(plainText);
@@ -666,6 +689,8 @@ exports.extractResumeData = async (source, mimeType) => {
     confidenceScore: computeConfidenceScore(parsedData),
     // Which parser produced the result: 'groq' (LLM) or 'rules' (built-in fallback)
     parser,
+    // True when the text came from OCR (scanned PDF)
+    ocr: usedOcr,
   };
 };
 
@@ -1167,7 +1192,12 @@ const persistParsedResume = async (resumeRow, parsedData, userId) => {
   }
 
   const parsedResume = await loadParsedResume(resumeRow.resume_id, userId);
-  return parsedResume && { ...parsedResume, parseInfo: { parser: parsedData.parser, candidateStatus } };
+  return (
+    parsedResume && {
+      ...parsedResume,
+      parseInfo: { parser: parsedData.parser, ocr: Boolean(parsedData.ocr), candidateStatus },
+    }
+  );
 };
 
 /**

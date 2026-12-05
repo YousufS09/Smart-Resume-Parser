@@ -52,6 +52,24 @@
   color: var(--color-slate);
 }
 
+/* Password label with the "Forgot password?" link on the same line */
+.auth-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.auth-label-row label {
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.auth-label-row a {
+  font-size: var(--text-sm);
+}
+
 .auth-card .notice {
   margin-bottom: 0;
 }

@@ -24,6 +24,18 @@ const MIGRATIONS = [
   // Uploaded files are stored in the database so they survive redeploys
   'ALTER TABLE resume ADD COLUMN IF NOT EXISTS file_data bytea',
   'ALTER TABLE resume ADD COLUMN IF NOT EXISTS file_size integer',
+
+  // Password reset links. Only a SHA-256 hash of each token is stored, so a database leak
+  // does not expose working links. A token works once and expires after an hour.
+  `CREATE TABLE IF NOT EXISTS password_reset (
+     reset_id bigserial PRIMARY KEY,
+     user_id bigint NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE,
+     token_hash char(64) NOT NULL UNIQUE,
+     expires_at timestamp with time zone NOT NULL,
+     used_at timestamp with time zone,
+     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP
+   )`,
+  'CREATE INDEX IF NOT EXISTS idx_password_reset_user ON password_reset (user_id)',
 ];
 
 const runMigrations = async () => {

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { resumeApi, extractErrorMessage } from '../../services/resumeApi';
 import { getConfidence, validateResumeFile } from '../../utils/resumeFormat';
-import { buildBatchNotice, CANDIDATE_STATUS_TEXT, getMissingFields, PARSER_LABELS } from '../../utils/parseSummary';
+import { buildBatchNotice, CANDIDATE_STATUS_TEXT, getMissingFields, getParserLabel } from '../../utils/parseSummary';
 import ConfidencePill from '../../components/ConfidencePill';
 import ParseSummaryCard from './ParseSummaryCard';
 import './UploadResume.css';
@@ -191,7 +191,7 @@ const UploadResume = () => {
 
   const renderParsedDetails = (resume) => {
     const missing = getMissingFields(resume.data);
-    const parser = PARSER_LABELS[resume.parseInfo?.parser];
+    const parser = getParserLabel(resume.parseInfo);
     const statusText = CANDIDATE_STATUS_TEXT[resume.parseInfo?.candidateStatus];
 
     return (

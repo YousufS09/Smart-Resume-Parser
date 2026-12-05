@@ -31,3 +31,17 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS
         value: https://resumeintelligenceplatform-frontend.netlify.app,https://deluxe-mermaid-dc9dad.netlify.app,https://eclectic-quokka-cda4c7.netlify.app
+      # Frontend address used in password reset links
+      - key: APP_URL
+        value: https://resumeintelligenceplatform-frontend.netlify.app
+      # Email for password reset links (any SMTP provider). Without SMTP_HOST, reset emails are not sent.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false

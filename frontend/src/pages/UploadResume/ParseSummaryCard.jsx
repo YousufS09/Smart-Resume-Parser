@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import ConfidencePill from '../../components/ConfidencePill';
 import { getConfidence } from '../../utils/resumeFormat';
-import { CANDIDATE_STATUS_TEXT, getMissingFields, PARSER_LABELS, summarizeProfile } from '../../utils/parseSummary';
+import { CANDIDATE_STATUS_TEXT, getMissingFields, getParserLabel, summarizeProfile } from '../../utils/parseSummary';
 
 const Fact = ({ label, children }) => (
   <div>
@@ -16,7 +16,7 @@ const ParseSummaryCard = ({ resume, onClear }) => {
   const data = resume.data || {};
   const summary = summarizeProfile(data);
   const missing = getMissingFields(data);
-  const parser = PARSER_LABELS[resume.parseInfo?.parser];
+  const parser = getParserLabel(resume.parseInfo);
   const statusText = CANDIDATE_STATUS_TEXT[resume.parseInfo?.candidateStatus];
 
   return (

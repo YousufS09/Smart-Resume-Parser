@@ -62,6 +62,8 @@ Errors are returned as `{ "error": { "message": "..." } }`.
 | --- | --- | --- |
 | `POST` | `/register` | Body `{ email, password, fullName? }`. Password: 8 to 72 characters. Returns `{ user, token }`; `409` if the email is taken. |
 | `POST` | `/login` | Body `{ email, password }`. Returns `{ user, token }`; `401` if wrong. |
+| `POST` | `/forgot-password` | Body `{ email }`. Emails a reset link if the account exists. Always the same `200` answer, so it does not reveal which emails are registered. |
+| `POST` | `/reset-password` | Body `{ token, password }`. Sets the new password and returns `{ user, token }`. `400` if the link is invalid, used, or older than 1 hour. |
 | `GET` | `/me` | Returns the logged-in user. |
 
 ### Resumes (`/api/parse`)
@@ -80,7 +82,7 @@ Every route needs `Authorization: Bearer <token>` (`401` otherwise). Each user s
 | `GET` | `/resumes/:id/file` | Download the original file. `410` only for old uploads whose file was on a disk that was wiped. |
 | `DELETE` | `/resumes/:id` | Delete the resume and its file. The candidate is deleted too if no other resume belongs to them. |
 
-Upload rules: PDF or DOCX only, 5 MB maximum. Files that contain no readable text (scanned or image-only PDFs) are rejected with `422`.
+Upload rules: PDF or DOCX only, 5 MB maximum. PDFs without a text layer (scans) are read with OCR: the first pages (`OCR_MAX_PAGES`, default 3) are rendered to images and read with Tesseract (`OCR_LANG`, default `eng`). `parseInfo.ocr` is `true` when this happened. Set `OCR_ENABLED=false` to turn it off. Files with no readable text even after OCR are rejected with `422`.
 
 ### Confidence score
 
@@ -93,6 +95,7 @@ The base schema is in [`db/schema.sql`](db/schema.sql) (schema `resume_parser`);
 - `app_user` holds accounts (bcrypt password hashes).
 - `resume.user_id` and `candidate.user_id` record the owner. Candidates are unique by email within one user: parsing a new resume with an email you already have updates that candidate.
 - Uploaded files are stored in `resume.file_data` (`bytea`), so they survive redeploys.
+- `password_reset` holds reset links: only a SHA-256 hash of each token, an expiry (1 hour) and when it was used. Asking again cancels earlier links.
 
 ### Resumes uploaded before accounts existed
 
@@ -122,5 +125,6 @@ CI (`.github/workflows/backend-ci.yml`) starts a PostgreSQL container, loads the
 ## Known limitations
 
 - Tokens are stored by the frontend in `localStorage` and cannot be revoked before they expire (default 7 days). Logging out only removes the token from the browser.
-- Scanned or image-only PDFs are not supported (no OCR).
+- OCR is slow (a few seconds per page) and reads only the first `OCR_MAX_PAGES` pages. The first scan downloads the Tesseract language data (about 10 MB).
+- Resetting a password does not end sessions that are already logged in elsewhere (tokens are stateless).
 - Rate limiting is in memory, so limits apply per server instance.

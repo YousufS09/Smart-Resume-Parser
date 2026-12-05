@@ -222,6 +222,16 @@ export const authApi = {
     const response = await authClient.get('/me');
     return response.data.data.user;
   },
+
+  async forgotPassword({ email }) {
+    const response = await authClient.post('/forgot-password', { email });
+    return response.data.message;
+  },
+
+  async resetPassword({ token, password }) {
+    const response = await authClient.post('/reset-password', { token, password });
+    return response.data.data;
+  },
 };
 
 export { extractErrorMessage };

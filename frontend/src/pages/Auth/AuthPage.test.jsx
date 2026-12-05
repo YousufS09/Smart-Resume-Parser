@@ -110,3 +110,77 @@ describe('Login and protected routes', () => {
     expect(registerSpy).not.toHaveBeenCalled();
   });
 });
+
+describe('Password reset', () => {
+  const renderAt = (path) =>
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/login" element={<AuthPage mode="login" />} />
+            <Route path="/forgot-password" element={<AuthPage mode="forgot" />} />
+            <Route path="/reset-password" element={<AuthPage mode="reset" />} />
+            <Route path="/dashboard" element={<p>Dashboard home</p>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>
+    );
+
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test('the login page links to the forgot-password page', () => {
+    renderAt('/login');
+    fireEvent.click(screen.getByRole('link', { name: 'Forgot password?' }));
+    expect(screen.getByRole('heading', { name: 'Reset your password' })).toBeTruthy();
+  });
+
+  test('asking for a reset link shows the server answer', async () => {
+    const forgotSpy = vi
+      .spyOn(authApi, 'forgotPassword')
+      .mockResolvedValue('If an account exists for this email, a reset link has been sent.');
+
+    renderAt('/forgot-password');
+    fillAndSubmit({ Email: ' jane@example.com ' }, 'Send reset link');
+
+    expect((await screen.findByRole('status')).textContent).toMatch(/reset link has been sent/);
+    expect(forgotSpy).toHaveBeenCalledWith({ email: 'jane@example.com' });
+  });
+
+  test('the emailed link sets a new password and logs the user in', async () => {
+    const resetSpy = vi.spyOn(authApi, 'resetPassword').mockResolvedValue({
+      token: 'token-new',
+      user: { id: 1, email: 'jane@example.com' },
+    });
+
+    renderAt('/reset-password?token=abc123');
+    fillAndSubmit({ 'New password': 'brand-new-password' }, 'Set new password');
+
+    await waitFor(() => expect(screen.getByText('Dashboard home')).toBeTruthy());
+    expect(resetSpy).toHaveBeenCalledWith({ token: 'abc123', password: 'brand-new-password' });
+    expect(getStoredToken()).toBe('token-new');
+  });
+
+  test('an expired link shows the server message', async () => {
+    vi.spyOn(authApi, 'resetPassword').mockRejectedValue(
+      new Error('This reset link is invalid or has expired. Ask for a new one.')
+    );
+
+    renderAt('/reset-password?token=old');
+    fillAndSubmit({ 'New password': 'brand-new-password' }, 'Set new password');
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/invalid or has expired/);
+    expect(getStoredToken()).toBeNull();
+  });
+
+  test('the reset page without a token asks for a new link', () => {
+    renderAt('/reset-password');
+    expect(screen.getByRole('alert').textContent).toMatch(/needs the link from your reset email/);
+    expect(screen.queryByLabelText('New password')).toBeNull();
+  });
+});

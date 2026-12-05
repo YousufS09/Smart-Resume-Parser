@@ -20,6 +20,27 @@ exports.login = async (req, res, next) => {
   }
 };
 
+exports.forgotPassword = async (req, res, next) => {
+  try {
+    const { email } = req.body || {};
+    await authService.requestPasswordReset({ email });
+    // Same answer whether or not the account exists
+    res.status(200).json({ message: 'If an account exists for this email, a reset link has been sent.' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.resetPassword = async (req, res, next) => {
+  try {
+    const { token, password } = req.body || {};
+    const result = await authService.resetPassword({ token, password });
+    res.status(200).json({ message: 'Password updated', data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 exports.me = async (req, res, next) => {
   try {
     const user = await authService.getUserById(req.user.id);

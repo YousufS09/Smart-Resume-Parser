@@ -152,3 +152,127 @@ exports.getUserById = async (userId) => {
   const result = await pool.query('SELECT user_id, email, full_name FROM app_user WHERE user_id = $1', [userId]);
   return result.rows[0] ? toPublicUser(result.rows[0]) : null;
 };
+
+/* ---------- Password reset ---------- */
+
+const RESET_TOKEN_TTL_MINUTES = 60;
+
+const hashResetToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+// Where the reset link points: the frontend's /reset-password page
+const getAppUrl = () => {
+  const configured = process.env.APP_URL || (process.env.ALLOWED_ORIGINS || '').split(',')[0].trim();
+  return (configured || 'http://localhost:5173').replace(/\/+$/, '');
+};
+
+/**
+ * Emails a one-time reset link when the address belongs to an account.
+ * Always resolves the same way, so the response does not reveal which emails are registered.
+ */
+exports.requestPasswordReset = async ({ email }) => {
+  const normalizedEmail = normalizeEmail(email);
+
+  if (!EMAIL_PATTERN.test(normalizedEmail)) {
+    throw createHttpError(400, 'Enter a valid email address.');
+  }
+
+  const result = await pool.query('SELECT user_id, email, full_name FROM app_user WHERE email = $1', [normalizedEmail]);
+  const user = result.rows[0];
+
+  if (!user) {
+    return;
+  }
+
+  const token = crypto.randomBytes(32).toString('base64url');
+
+  // Only the newest link works: earlier unused links for this account are cancelled
+  await pool.query('DELETE FROM password_reset WHERE user_id = $1', [user.user_id]);
+  await pool.query(
+    `INSERT INTO password_reset (user_id, token_hash, expires_at)
+     VALUES ($1, $2, NOW() + make_interval(mins => $3))`,
+    [user.user_id, hashResetToken(token), RESET_TOKEN_TTL_MINUTES]
+  );
+
+  const link = `${getAppUrl()}/reset-password?token=${encodeURIComponent(token)}`;
+  const greeting = user.full_name ? `Hi ${user.full_name},` : 'Hi,';
+  const text = [
+    greeting,
+    '',
+    'Someone asked to reset the password for your Smart Resume Parser account.',
+    `Open this link within ${RESET_TOKEN_TTL_MINUTES} minutes to choose a new password:`,
+    '',
+    link,
+    '',
+    'If you did not ask for this, ignore this email. Your password will not change.',
+  ].join('\n');
+
+  const escapeHtml = (value) =>
+    String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+
+  const html = `
+    <p>${escapeHtml(greeting)}</p>
+    <p>Someone asked to reset the password for your Smart Resume Parser account.</p>
+    <p><a href="${escapeHtml(link)}">Choose a new password</a> (the link works for ${RESET_TOKEN_TTL_MINUTES} minutes, once).</p>
+    <p>If you did not ask for this, ignore this email. Your password will not change.</p>
+  `;
+
+  // Not awaited: waiting for the SMTP server would make the response slower for registered emails,
+  // which would reveal them. A failure is logged, not returned, for the same reason.
+  const sending = require('./mailService')
+    .sendMail({ to: user.email, subject: 'Reset your password', text, html })
+    .catch((error) => console.error('Password reset email could not be sent:', error.message));
+
+  return { sending };
+};
+
+/** Sets a new password using a token from a reset email. The token then stops working. */
+exports.resetPassword = async ({ token, password }) => {
+  const invalidLink = () => createHttpError(400, 'This reset link is invalid or has expired. Ask for a new one.');
+
+  if (typeof token !== 'string' || !token || token.length > 200) {
+    throw invalidLink();
+  }
+
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH) {
+    throw createHttpError(400, `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+  }
+
+  if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_LENGTH) {
+    throw createHttpError(400, `Password must be at most ${MAX_PASSWORD_LENGTH} characters.`);
+  }
+
+  const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    // Marking the token used in the same statement that checks it means two requests cannot both use it
+    const claimed = await client.query(
+      `UPDATE password_reset
+          SET used_at = NOW()
+        WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()
+        RETURNING user_id`,
+      [hashResetToken(token)]
+    );
+
+    if (claimed.rows.length === 0) {
+      throw invalidLink();
+    }
+
+    const updated = await client.query(
+      'UPDATE app_user SET password_hash = $1 WHERE user_id = $2 RETURNING user_id, email, full_name',
+      [passwordHash, claimed.rows[0].user_id]
+    );
+
+    await client.query('COMMIT');
+
+    const user = toPublicUser(updated.rows[0]);
+    return { user, token: exports.signToken(user) };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+};

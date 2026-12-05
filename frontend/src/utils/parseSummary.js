@@ -51,6 +51,15 @@ export const PARSER_LABELS = {
   rules: 'Rule-based parser',
 };
 
+/** "AI parser (Groq)", plus "text read with OCR" when the file was a scan with no text layer. */
+export const getParserLabel = (parseInfo) => {
+  const label = PARSER_LABELS[parseInfo?.parser];
+  if (!label) {
+    return undefined;
+  }
+  return parseInfo.ocr ? `${label}, text read with OCR` : label;
+};
+
 export const CANDIDATE_STATUS_TEXT = {
   existing: 'Matched an existing candidate with the same email; their profile was updated.',
 };

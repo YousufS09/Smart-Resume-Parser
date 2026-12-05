@@ -11,7 +11,52 @@ const {
     fromStoredFileType,
 } = parseService._internal;
 
+const ocrService = require('../src/services/ocrService');
+
 const samplePdf = path.join(__dirname, 'test-files', 'sample.pdf');
+const scannedPdf = path.join(__dirname, 'test-files', 'scanned.pdf');
+
+afterAll(() => ocrService.terminateOcr());
+
+describe('OCR for scanned PDFs', () => {
+
+    test('needsOcr is true only when a PDF has (almost) no text layer', () => {
+
+        expect(ocrService.needsOcr('')).toBe(true);
+        expect(ocrService.needsOcr('  \n Page 1 \n ')).toBe(true);
+        expect(ocrService.needsOcr('Jane Doe, Software Engineer with ten years of experience in Node.js')).toBe(false);
+
+    });
+
+    test('reads a scanned (image-only) PDF with OCR', async () => {
+
+        const result = await parseService.extractResumeData(scannedPdf, 'application/pdf');
+
+        expect(result.ocr).toBe(true);
+        expect(result.personalInfo.email).toBe('john@example.com');
+
+    }, 120000);
+
+    test('does not use OCR when the PDF has a text layer', async () => {
+
+        const result = await parseService.extractResumeData(samplePdf, 'application/pdf');
+        expect(result.ocr).toBe(false);
+
+    });
+
+    test('returns 422 for a scanned PDF when OCR is turned off', async () => {
+
+        process.env.OCR_ENABLED = 'false';
+        try {
+            await expect(parseService.extractResumeData(scannedPdf, 'application/pdf'))
+                .rejects.toMatchObject({ status: 422 });
+        } finally {
+            delete process.env.OCR_ENABLED;
+        }
+
+    });
+
+});
 
 describe('Parse Service', () => {
 

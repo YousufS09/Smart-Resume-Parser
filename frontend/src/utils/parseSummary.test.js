@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { buildBatchNotice, getMissingFields, summarizeProfile } from './parseSummary';
+import { buildBatchNotice, getMissingFields, getParserLabel, summarizeProfile } from './parseSummary';
 import { getConfidenceBand } from './resumeFormat';
 
 const data = {
@@ -51,5 +51,13 @@ describe('parseSummary', () => {
     expect(getConfidenceBand(0.75).key).toBe('medium');
     expect(getConfidenceBand(0.74).key).toBe('low');
     expect(getConfidenceBand(null).key).toBe('none');
+  });
+});
+
+describe('getParserLabel', () => {
+  test('mentions OCR when the text was read from a scan', () => {
+    expect(getParserLabel({ parser: 'rules', ocr: false })).toBe('Rule-based parser');
+    expect(getParserLabel({ parser: 'groq', ocr: true })).toBe('AI parser (Groq), text read with OCR');
+    expect(getParserLabel(undefined)).toBeUndefined();
   });
 });

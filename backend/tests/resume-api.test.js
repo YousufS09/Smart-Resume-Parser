@@ -70,7 +70,7 @@ describeDb('Resume API', () => {
         expect(parseResponse.statusCode).toBe(200);
         expect(parseResponse.body.data.id).toBe(uploadedResumeId);
         expect(parseResponse.body.data).toHaveProperty('data');
-        expect(parseResponse.body.data.parseInfo).toEqual({ parser: 'rules', candidateStatus: 'new' });
+        expect(parseResponse.body.data.parseInfo).toEqual({ parser: 'rules', ocr: false, candidateStatus: 'new' });
 
         const listResponse = await request(app).get('/api/parse/resumes').set('Authorization', auth);
 
