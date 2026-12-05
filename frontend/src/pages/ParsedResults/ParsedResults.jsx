@@ -157,10 +157,8 @@ const ParsedResults = () => {
   const currentPage = Math.min(page, pageCount - 1);
   const pagedResumes = filteredResumes.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
-  const totalSkills = resumes.reduce((count, resume) => {
-    const skills = Array.isArray(resume.data?.skills) ? resume.data.skills.length : 0;
-    return count + skills;
-  }, 0);
+  // Each skill counted once, even when several resumes list it
+  const uniqueSkillCount = skillOptions.length;
 
   return (
     <div className="results-page">
@@ -168,7 +166,7 @@ const ParsedResults = () => {
         <div>
           <h1 className="page-title">Candidates</h1>
           <p className="page-subtitle">
-            {resumes.length} parsed {resumes.length === 1 ? 'resume' : 'resumes'} with {totalSkills} skills extracted.
+            {resumes.length} parsed {resumes.length === 1 ? 'resume' : 'resumes'} with {uniqueSkillCount} different {uniqueSkillCount === 1 ? 'skill' : 'skills'}.
             Open a candidate to review or correct their profile.
           </p>
         </div>

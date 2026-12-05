@@ -47,6 +47,7 @@
   flex-direction: column;
   gap: 0.25rem;
   min-width: 150px;
+  max-width: 240px;
 }
 
 .filter-field > span {
