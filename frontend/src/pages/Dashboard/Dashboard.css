@@ -279,7 +279,7 @@
 
 .skill-rank-row {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   row-gap: 0.3rem;
   padding: 0.35rem 0.4rem;
   margin: 0 -0.4rem;

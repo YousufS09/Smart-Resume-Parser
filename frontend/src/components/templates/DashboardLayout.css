@@ -4,6 +4,9 @@
 
 .dashboard-main {
   min-width: 0;
+  /* Nothing inside may widen the page and cause sideways scrolling.
+     clip (not hidden) keeps the sticky header working. */
+  overflow-x: clip;
   margin-left: var(--sidebar-width);
   transition: margin-left var(--transition-fast);
 }
