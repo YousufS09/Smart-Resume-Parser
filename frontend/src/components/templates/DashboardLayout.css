@@ -34,3 +34,15 @@
     display: none;
   }
 }
+
+/* Phones: navigation moves to a bottom tab bar, so the content uses the full width */
+@media (max-width: 640px) {
+  .dashboard-main,
+  .dashboard-layout.sidebar-collapsed .dashboard-main {
+    margin-left: 0;
+  }
+
+  .dashboard-content {
+    padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 1.5rem);
+  }
+}

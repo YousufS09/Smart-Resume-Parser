@@ -184,3 +184,95 @@
     padding: 0.8rem 0;
   }
 }
+
+.nav-label-short {
+  display: none;
+}
+
+/* Phones: the sidebar becomes a tab bar fixed to the bottom of the screen */
+@media (max-width: 640px) {
+  .sidebar,
+  .sidebar.collapsed {
+    inset: auto 0 0 0;
+    width: auto;
+    height: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
+    flex-direction: row;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-right: none;
+    border-top: 1px solid var(--color-rule);
+    transition: none;
+  }
+
+  .sidebar .sidebar-brand {
+    display: none;
+  }
+
+  .sidebar .sidebar-nav {
+    flex: 3;
+    flex-direction: row;
+    gap: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .sidebar .nav-item,
+  .sidebar.collapsed .nav-item,
+  .sidebar .account-logout {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+    min-height: 0;
+    height: 100%;
+    padding: 0;
+    border-radius: 0;
+    font-size: 0.6875rem;
+  }
+
+  .sidebar .nav-item.active {
+    background: transparent;
+  }
+
+  .sidebar .nav-item.active::before {
+    left: 25%;
+    right: 25%;
+    top: 0;
+    bottom: auto;
+    width: auto;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+  }
+
+  .sidebar .nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .sidebar .nav-label-short {
+    display: block;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .sidebar .sidebar-account,
+  .sidebar.collapsed .sidebar-account {
+    flex: 1;
+    padding: 0;
+    border-top: none;
+  }
+
+  .sidebar .account-logout {
+    width: 100%;
+    color: var(--color-slate);
+    font-weight: 500;
+  }
+
+  .sidebar .account-logout svg {
+    width: 19px;
+    height: 19px;
+  }
+}

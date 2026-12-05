@@ -259,7 +259,7 @@ const ParsedResults = () => {
             <tbody>
               {!isLoading && pagedResumes.map((resume) => (
                 <tr key={resume.id}>
-                  <td>
+                  <td className="cell-candidate">
                     <div className="candidate-name-cell">
                       <div className="avatar-sm" aria-hidden="true">{getInitials(getCandidateName(resume))}</div>
                       <div className="candidate-text">
@@ -268,13 +268,13 @@ const ParsedResults = () => {
                       </div>
                     </div>
                   </td>
-                  <td className={resume.data?.personalInfo?.email ? 'cell-email' : 'cell-missing'}>
+                  <td data-label="Email" className={resume.data?.personalInfo?.email ? 'cell-email' : 'cell-missing'}>
                     {resume.data?.personalInfo?.email || 'Not found'}
                   </td>
-                  <td>{getExperienceSummary(resume)}</td>
-                  <td className="numeric">{Array.isArray(resume.data?.skills) ? resume.data.skills.length : 0}</td>
-                  <td><ConfidencePill value={getConfidence(resume)} /></td>
-                  <td className="cell-date">{formatDateTime(resume.parsedAt || resume.uploadedAt)}</td>
+                  <td data-label="Experience">{getExperienceSummary(resume)}</td>
+                  <td data-label="Skills" className="numeric">{Array.isArray(resume.data?.skills) ? resume.data.skills.length : 0}</td>
+                  <td data-label="Confidence"><ConfidencePill value={getConfidence(resume)} /></td>
+                  <td data-label="Parsed" className="cell-date">{formatDateTime(resume.parsedAt || resume.uploadedAt)}</td>
                   <td className="cell-action">
                     <button className="text-button" onClick={() => navigate(`/results/${resume.id}`)}>
                       Open

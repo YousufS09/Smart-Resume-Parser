@@ -59,6 +59,7 @@
   --sidebar-width: 236px;
   --sidebar-collapsed-width: 68px;
   --header-height: 60px;
+  --tabbar-height: 58px;
 
   color-scheme: light;
 }
@@ -150,6 +151,18 @@ select,
 textarea {
   font: inherit;
   margin: 0;
+}
+
+/* Scrollbars: thin, and invisible until the user scrolls (src/scrollbars.js adds .is-scrolling).
+   The track keeps its space, so content does not shift when the thumb appears. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+html.is-scrolling,
+html.is-scrolling * {
+  scrollbar-color: color-mix(in srgb, var(--color-slate) 55%, transparent) transparent;
 }
 
 ::selection {

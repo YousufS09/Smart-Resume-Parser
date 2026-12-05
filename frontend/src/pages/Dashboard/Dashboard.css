@@ -224,7 +224,7 @@
 
 .band-row {
   display: grid;
-  grid-template-columns: 10px auto 1fr auto;
+  grid-template-columns: 10px auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.6rem;
   padding: 0.45rem 0.4rem;
@@ -348,14 +348,41 @@
     border-top: 1px solid var(--color-rule);
   }
 
+  /* Name on its own line; confidence and skill count below; then the date */
   .recent-row {
-    grid-template-columns: 36px minmax(0, 1fr) auto;
+    grid-template-columns: 36px auto minmax(0, 1fr);
     grid-template-areas:
-      'avatar main pill'
-      'avatar skills date';
+      'avatar main main'
+      'avatar pill skills'
+      'avatar date date';
+    row-gap: 0.3rem;
+    align-items: start;
   }
 
-  .recent-skills {
+  .recent-avatar {
+    align-self: center;
+  }
+
+  .recent-skills,
+  .recent-row .confidence-pill,
+  .recent-date {
     justify-self: start;
+    align-self: center;
+  }
+}
+
+@media (max-width: 360px) {
+  /* Very small phones: one metric per row */
+  .metric-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .metric + .metric {
+    border-left: none;
+    border-top: 1px solid var(--color-rule);
+  }
+
+  .band-range {
+    display: none;
   }
 }

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import ThemeToggle from '../ThemeToggle';
+import BrandMark from '../BrandMark';
 import './Header.css';
 
 const Header = ({ sidebarCollapsed, onToggleSidebar }) => {
@@ -28,6 +29,12 @@ const Header = ({ sidebarCollapsed, onToggleSidebar }) => {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M4 5h16v14H4zM9 5v14" />
         </svg>
       </button>
+
+      {/* Phones: the sidebar becomes a bottom tab bar, so the brand shows here */}
+      <Link className="header-brand" to="/dashboard" aria-label="Smart Resume Parser, overview">
+        <BrandMark />
+        <span>Smart Resume Parser</span>
+      </Link>
 
       <form className="header-search" role="search" onSubmit={handleSearch}>
         <svg className="search-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
